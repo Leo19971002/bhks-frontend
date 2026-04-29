@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+
+<html lang="zh-HK">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BHK's 代理商叫貨系統</title>
+
+<style>
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+
+  .header { background: #1a1a2e; color: #fff; padding: 14px 24px; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; gap: 12px; }
+
+  .header-logo { font-size: 15px; font-weight: 700; }
+
+  .header-sep { color: rgba(255,255,255,.3); }
+
+  .header-agent { font-size: 14px; color: rgba(255,255,255,.7); }
+
+  /* Login */
+
+  #loginScreen { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 53px); padding: 24px; }
+
+  .login-card { background: #fff; border-radius: 16px; padding: 40px 36px; width: 100%; max-width: 400px; box-shadow: 0 4px 24px rgba(0,0,0,.1); }
+
+  .login-card .brand { text-align: center; margin-bottom: 28px; }
+
+  .login-card .brand h2 { font-size: 20px; font-weight: 700; color: #1a1a2e; }
+
+  .login-card .brand p { font-size: 13px; color: #888; margin-top: 5px; }
+
+  .login-label { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; display: block; }
+
+  .login-input { width: 100%; border: 1.5px solid #e0e0e0; border-radius: 8px; padding: 12px 14px; font-size: 15px; transition: border-color .2s; }
+
+  .login-input:focus { outline: none; border-color: #1a1a2e; }
+
+  .login-btn { width: 100%; background: #1a1a2e; color: #fff; border: none; border-radius: 8px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; transition: background .2s; }
+
+  .login-btn:hover { background: #16213e; }
+
+  .login-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  .login-error { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 12px; display: none; }
+
+  .login-error.show { display: block; }
+
+  .login-hint { text-align: center; font-size: 12px; color: #bbb; margin-top: 20px; }
+
+  /* Order page */
+
+  #orderPage { display: none; }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 200px; }
+
+  .agent-badge { background: #fff; border-radius: 10px; padding: 14px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+  .agent-badge .name { font-size: 17px; font-weight: 700; }
+
+  .agent-badge .region { font-size: 13px; color: #888; margin-top: 2px; }
+
+  .agent-badge .min-badge { background: #fff3cd; color: #856404; border: 1px solid #ffc107; padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+  /* Search */
+
+  .search-bar { margin-bottom: 12px; }
+
+  .search-input { width: 100%; border: 1.5px solid #e0e0e0; border-radius: 8px; padding: 10px 14px; font-size: 14px; background: #fff; }
+
+  .search-input:focus { outline: none; border-color: #1a1a2e; }
+
+  /* Table */
+
+  .table-wrap { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; min-width: 640px; }
+
+  thead { background: #1a1a2e; color: #fff; position: sticky; top: 53px; }
+
+  th { padding: 11px 12px; text-align: left; font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+  td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+
+  tr:last-child td { border-bottom: none; }
+
+  tr:hover td { background: #fafafa; }
+
+  tr.hidden { display: none; }
+
+  .barcode { font-size: 11px; color: #999; font-family: monospace; }
+
+  .sale-price { font-weight: 600; }
+
+  .in-price { color: #d32f2f; font-weight: 700; }
+
+  .amount { font-weight: 700; color: #1a1a2e; }
+
+  .qty-ctrl { display: flex; align-items: center; gap: 5px; }
+
+  .qty-btn { width: 26px; height: 26px; border: 1.5px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all .15s; flex-shrink: 0; }
+
+  .qty-btn:hover { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+  .qty-input { width: 48px; text-align: center; border: 1.5px solid #e0e0e0; border-radius: 6px; padding: 4px; font-size: 13px; }
+
+  .qty-input:focus { outline: none; border-color: #1a1a2e; }
+
+  .box-hint { font-size: 10px; margin-top: 2px; color: #aaa; }
+
+  .box-hint.warn { color: #e65100; font-weight: 600; }
+
+  /* Contact */
+
+  .contact-section { background: #fff; border-radius: 10px; padding: 22px 20px; margin-top: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+  .contact-section h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid #f0f0f0; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  .form-group label { font-size: 12px; font-weight: 600; color: #555; }
+
+  .req { color: #d32f2f; }
+
+  .form-group input, .form-group textarea { border: 1.5px solid #e0e0e0; border-radius: 7px; padding: 10px 12px; font-size: 14px; transition: border-color .2s; font-family: inherit; }
+
+  .form-group input:focus, .form-group textarea:focus { outline: none; border-color: #1a1a2e; }
+
+  .form-group textarea { resize: vertical; min-height: 64px; }
+
+  .alert { padding: 11px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; display: none; }
+
+  .alert.error { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; display: block; }
+
+  .alert.warn { background: #fff8e1; color: #e65100; border: 1px solid #ffe082; display: block; }
+
+  /* Summary bar */
+
+  .order-summary { position: fixed; bottom: 0; right: 0; left: 0; background: #fff; border-top: 2px solid #e0e0e0; padding: 12px 20px; z-index: 200; }
+
+  .summary-inner { max-width: 1100px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+  .summary-chips { display: flex; gap: 20px; flex-wrap: wrap; }
+
+  .chip .label { font-size: 11px; color: #999; }
+
+  .chip .value { font-size: 15px; font-weight: 700; }
+
+  .chip .value.big { font-size: 19px; color: #d32f2f; }
+
+  .submit-btn { background: #1a1a2e; color: #fff; border: none; padding: 12px 30px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .2s; }
+
+  .submit-btn:hover { background: #16213e; }
+
+  .submit-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  /* Success */
+
+  #successPage { display: none; align-items: center; justify-content: center; min-height: calc(100vh - 53px); padding: 24px; }
+
+  .success-card { background: #fff; border-radius: 16px; padding: 40px 32px; max-width: 440px; width: 100%; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,.1); }
+
+  .success-icon { font-size: 52px; margin-bottom: 14px; }
+
+  .success-card h2 { font-size: 22px; font-weight: 700; color: #2e7d32; margin-bottom: 8px; }
+
+  .success-card p { color: #666; font-size: 14px; line-height: 1.6; }
+
+  .order-id-box { background: #f5f5f5; border-radius: 8px; padding: 12px 20px; margin: 18px 0; font-size: 17px; font-weight: 700; font-family: monospace; color: #1a1a2e; }
+
+  .new-order-btn { background: #1a1a2e; color: #fff; border: none; padding: 12px 28px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } .login-card { padding: 28px 20px; } .summary-chips { gap: 12px; } }
+
+
+</style>
+
+</head>
+
+<body>
+
+<div class="header">
+
+  <span class="header-logo">BHK's 代理商叫貨系統</span>
+
+  <span class="header-sep" id="headerSep" style="display:none">|</span>
+
+  <span class="header-agent" id="headerAgent"></span>
+
+</div>
+
+
+
+<div id="loginScreen">
+
+  <div class="login-card">
+
+    <div class="brand"><h2>歡迎使用叫貨系統</h2><p>請輸入您的電郵地址以繼續</p></div>
+
+    <label class="login-label" for="loginEmail">電郵地址</label>
+
+    <input type="email" id="loginEmail" class="login-input" placeholder="your@email.com" onkeydown="if(event.key==='Enter')verifyEmail()">
+
+    <button class="login-btn" id="loginBtn" onclick="verifyEmail()">確認</button>
+
+    <div class="login-error" id="loginError"></div>
+
+    <p class="login-hint">如有問題請聯絡管理員</p>
+
+  </div>
+
+</div>
+
+
+
+<div id="orderPage">
+
+  <div class="main">
+
+    <div class="agent-badge">
+
+      <div><div class="name" id="agentName"></div><div class="region" id="agentRegion"></div></div>
+
+      <div class="min-badge" id="minBadge"></div>
+
+    </div>
+
+    <div class="alert" id="alertBox"></div>
+
+    <div class="search-bar">
+
+      <input type="search" class="search-input" id="searchInput" placeholder="搜尋產品品號或名稱..." oninput="filterProducts()">
+
+    </div>
+
+    <div class="table-wrap">
+
+      <table>
+
+        <thead>
+
+          <tr>
+
+            <th>品號</th><th>品名</th><th>Barcode</th><th>售價</th><th>進價</th><th>數量</th><th>每箱</th><th>金額</th>
+
+          </tr>
+
+        </thead>
+
+        <tbody id="productTableBody"></tbody>
+
+      </table>
+
+    </div>
+
+    <div class="contact-section">
+
+      <h3>聯絡資料</h3>
+
+      <div class="form-grid">
+
+        <div class="form-group"><label>聯絡人 <span class="req">*</span></label><input type="text" id="contactName" placeholder="姓名"></div>
+
+        <div class="form-group"><label>電話 <span class="req">*</span></label><input type="tel" id="contactPhone" placeholder="香港電話號碼"></div>
+
+        <div class="form-group"><label>電郵</label><input type="email" id="contactEmail"></div>
+
+        <div class="form-group"><label>需到貨日期</label><input type="date" id="deliveryDate"></div>
+
+        <div class="form-group full"><label>備註</label><textarea id="note" placeholder="特殊要求或備註..."></textarea></div>
+
+      </div>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:2px solid #f0f0f0">
+
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:12px;color:#555">送貨資料</h3>
+
+        <div class="form-grid">
+
+          <div class="form-group"><label>收件人</label><input type="text" id="deliveryRecipient" placeholder="收件人姓名"></div>
+
+          <div class="form-group"><label>收件人電話</label><input type="tel" id="deliveryPhone" placeholder="收件人電話號碼"></div>
+
+          <div class="form-group full"><label>送貨地址</label><input type="text" id="deliveryAddress" placeholder="完整送貨地址"></div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="order-summary">
+
+    <div class="summary-inner">
+
+      <div class="summary-chips">
+
+        <div class="chip"><div class="label">已選款式</div><div class="value" id="sumItems">0 款</div></div>
+
+        <div class="chip"><div class="label">總數量</div><div class="value" id="sumQty">0 件</div></div>
+
+        <div class="chip"><div class="label">訂單金額</div><div class="value big" id="sumAmount">HK$0</div></div>
+
+      </div>
+
+      <button class="submit-btn" id="submitBtn" onclick="submitOrder()">提交叫貨單</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div id="successPage" style="display:flex;display:none">
+
+  <div class="success-card">
+
+    <div class="success-icon">✅</div>
+
+    <h2>叫貨單已提交！</h2>
+
+    <p>我們已收到您的叫貨單，管理員將盡快確認。</p>
+
+    <div class="order-id-box" id="successOrderId"></div>
+
+    <p style="font-size:12px;color:#bbb">確認通知將發送至您的電郵地址</p>
+
+    <button class="new-order-btn" onclick="location.reload()">再次叫貨</button>
+
+  </div>
+
+</div>
+
+
+
+<script>
+const API = 'http://114.35.104.41:3000';
+function getApiBase(){ return API; }
+
+function fmtHKD(n){return 'HK$'+Number(n).toLocaleString();}
+function genOrderId(){const d=new Date();const ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');return 'ORD'+ds+'-'+(Math.floor(Math.random()*9000)+1000);}
+
+let agentId=null, agentInfo=null, products=[], quantities={}, loginEmail='';
+
+let isTWD=false;
+
+
+async function verifyEmail(){
+
+  const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+
+  const errEl=document.getElementById('loginError');
+
+  errEl.classList.remove('show');
+
+  if(!email||!email.includes('@')){errEl.textContent='請輸入有效的電郵地址';errEl.classList.add('show');return;}
+
+  const btn=document.getElementById('loginBtn');
+
+  btn.disabled=true; btn.textContent='驗證中...';
+
+  loginEmail=email;
+
+  try{
+
+    const res=await fetch(getApiBase()+'/api/auth/verify-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+
+    if(res.status===401){showLoginError('找不到此電郵，請聯絡管理員');return;}
+
+    if(!res.ok)throw new Error();
+
+    const d=await res.json();
+
+    agentId=d.agentId; agentInfo={name:d.agentName,region:d.region,min_order:d.minOrder,currency:d.currency,settlement:d.settlement}; isTWD=agentInfo.currency==='TWD';
+
+    products=d.products;
+    products.forEach(p=>quantities[p.id]=0);
+
+  }catch{
+    showLoginError('無法連線至伺服器，請稍後再試');
+    return;
+  }finally{btn.disabled=false;btn.textContent='確認';}
+  showOrderPage();
+
+}
+
+
+
+function showLoginError(msg){const e=document.getElementById('loginError');e.textContent=msg;e.classList.add('show');}
+
+
+
+function renderTableHeader(){
+
+  const tr=document.querySelector('table thead tr');
+
+  if(isTWD){
+
+    tr.innerHTML='<th>SKU</th><th>Product</th><th>GTIN</th><th>Unit Price with 5% Tax (TWD)</th><th>Qty</th><th>Per Box</th><th>Subtotal (TWD)</th>';
+
+  }else{
+
+    tr.innerHTML='<th>品號</th><th>品名</th><th>Barcode</th><th>售價</th><th>進價</th><th>數量</th><th>每箱</th><th>金額</th>';
+
+  }
+
+}
+
+function showOrderPage(){
+
+  document.getElementById('loginScreen').style.display='none';
+
+  document.getElementById('orderPage').style.display='block';
+
+  document.getElementById('headerSep').style.display='';
+
+  document.getElementById('headerAgent').textContent=agentInfo.name;
+
+  document.getElementById('agentName').textContent=agentInfo.name;
+
+  document.getElementById('agentRegion').textContent=agentInfo.region;
+
+  document.getElementById('minBadge').textContent=isTWD?'Settlement: USD':'最低訂單：'+fmtHKD(agentInfo.min_order);
+
+  document.getElementById('contactEmail').value=loginEmail;
+
+  renderTableHeader();
+
+  renderProducts();
+
+  updateSummary();
+
+}
+
+
+
+function renderProducts(){
+  if(isTWD){
+    document.getElementById('productTableBody').innerHTML=products.map(p=>`
+      <tr id="row_${p.id}">
+        <td><code style="font-size:11px">${p.id}</code></td>
+        <td style="font-size:12px;max-width:300px">${p.name}</td>
+        <td class="barcode">${p.gtin||'&mdash;'}</td>
+        <td class="in-price">TWD ${(p.unit_price_tax||0).toLocaleString()}</td>
+        <td><div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty('${p.id}',-1)">-</button>
+          <input class="qty-input" type="number" min="0" value="0" id="qty_${p.id}" oninput="setQty('${p.id}',this.value)">
+          <button class="qty-btn" onclick="changeQty('${p.id}',1)">+</button>
+        </div></td>
+        <td style="text-align:center;color:#aaa;font-size:12px">${p.per_box||'&mdash;'}</td>
+        <td><span class="amount" id="amt_${p.id}">&mdash;</span><div class="box-hint" id="box_${p.id}"></div></td>
+      </tr>`).join('');
+  }else{
+    document.getElementById('productTableBody').innerHTML=products.map(p=>`
+      <tr id="row_${p.id}">
+        <td><code style="font-size:11px">${p.id}</code></td>
+        <td style="font-size:12px;max-width:280px">${p.name}</td>
+        <td class="barcode">${p.barcode||'&mdash;'}</td>
+        <td class="sale-price">${p.sale_price?fmtHKD(p.sale_price):'&mdash;'}</td>
+        <td class="in-price">${fmtHKD(p.in_price)}</td>
+        <td><div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty('${p.id}',-1)">-</button>
+          <input class="qty-input" type="number" min="0" value="0" id="qty_${p.id}" oninput="setQty('${p.id}',this.value)">
+          <button class="qty-btn" onclick="changeQty('${p.id}',1)">+</button>
+        </div></td>
+        <td style="text-align:center;color:#aaa;font-size:12px">${p.per_box||'&mdash;'}</td>
+        <td><span class="amount" id="amt_${p.id}">&mdash;</span><div class="box-hint" id="box_${p.id}"></div></td>
+      </tr>`).join('');
+  }
+}
+
+
+
+function filterProducts(){
+
+  const q=document.getElementById('searchInput').value.toLowerCase();
+
+  products.forEach(p=>{
+
+    const row=document.getElementById('row_'+p.id);
+
+    if(!row)return;
+
+    row.classList.toggle('hidden', q.length>0 && !p.id.toLowerCase().includes(q) && !p.name.toLowerCase().includes(q));
+
+  });
+
+}
+
+
+
+function changeQty(id,delta){
+
+  const q=Math.max(0,(quantities[id]||0)+delta);
+
+  quantities[id]=q;
+
+  document.getElementById('qty_'+id).value=q;
+
+  updateRow(id); updateSummary();
+
+}
+
+function setQty(id,val){
+
+  const q=Math.max(0,parseInt(val)||0);
+
+  quantities[id]=q;
+
+  updateRow(id); updateSummary();
+
+}
+
+function updateRow(id){
+
+  const p=products.find(x=>x.id===id);
+
+  const q=quantities[id];
+
+  if(isTWD){
+
+    document.getElementById('amt_'+id).textContent=q>0?'TWD '+(q*p.unit_price_tax).toLocaleString():'—';
+
+  }else{
+
+    document.getElementById('amt_'+id).textContent=q>0?fmtHKD(q*p.in_price):'—';
+
+  }
+
+  const boxEl=document.getElementById('box_'+id);
+
+  if(q>0&&p.per_box){
+
+    const full=q%p.per_box===0;
+
+    const whole=Math.floor(q/p.per_box), rem=q%p.per_box;
+
+    boxEl.className='box-hint'+(full?'':' warn');
+
+    boxEl.textContent=full?`${whole}整箱`:`${whole>0?whole+'箱+':''}${rem}件(非整箱)`;
+
+  }else{boxEl.textContent='';boxEl.className='box-hint';}
+
+}
+
+function updateSummary(){
+
+  let items=0,qty=0,amount=0;
+
+  if(isTWD){
+
+    products.forEach(p=>{const q=quantities[p.id]||0;if(q>0){items++;qty+=q;amount+=q*p.unit_price_tax;}});
+
+    document.getElementById('sumItems').textContent=items+' items';
+
+    document.getElementById('sumQty').textContent=qty+' pcs';
+
+    document.getElementById('sumAmount').textContent='TWD '+amount.toLocaleString();
+
+  }else{
+
+    products.forEach(p=>{const q=quantities[p.id]||0;if(q>0){items++;qty+=q;amount+=q*p.in_price;}});
+
+    document.getElementById('sumItems').textContent=items+' 款';
+
+    document.getElementById('sumQty').textContent=qty+' 件';
+
+    document.getElementById('sumAmount').textContent=fmtHKD(amount);
+
+  }
+
+}
+
+function clearAlert(){const e=document.getElementById('alertBox');e.className='alert';e.textContent='';}
+
+function showAlert(msg,type='error'){const e=document.getElementById('alertBox');e.textContent=msg;e.className='alert '+type;e.scrollIntoView({behavior:'smooth',block:'nearest'});}
+
+
+
+async function submitOrder(){
+  clearAlert();
+
+  const contactName    = document.getElementById('contactName').value.trim();
+  const contactPhone   = document.getElementById('contactPhone').value.trim();
+  const contactEmail   = document.getElementById('contactEmail').value.trim();
+  const deliveryDate   = document.getElementById('deliveryDate').value;
+  const note           = document.getElementById('note').value.trim();
+  const deliveryRecipient = document.getElementById('deliveryRecipient').value.trim();
+  const deliveryPhone  = document.getElementById('deliveryPhone').value.trim();
+  const deliveryAddress= document.getElementById('deliveryAddress').value.trim();
+
+  if(!contactName){ showAlert('請填寫聯絡人姓名'); return; }
+  if(!contactPhone){ showAlert('請填寫聯絡電話'); return; }
+
+  let items, total;
+
+  if(isTWD){
+    items = products.filter(p=>quantities[p.id]>0).map(p=>({
+      product_id: p.id, product_name: p.name, gtin: p.gtin,
+      qty: quantities[p.id], unit_price_tax: p.unit_price_tax,
+      twd_subtotal: quantities[p.id] * p.unit_price_tax,
+      per_box: p.per_box,
+      boxes: p.per_box ? Math.ceil(quantities[p.id]/p.per_box) : null,
+    }));
+    if(!items.length){ showAlert('Please select at least one product'); return; }
+    total = items.reduce((s,i)=>s+i.twd_subtotal, 0);
+  } else {
+    items = products.filter(p=>quantities[p.id]>0).map(p=>({
+      product_id: p.id, product_name: p.name,
+      qty: quantities[p.id], in_price: p.in_price,
+      subtotal: quantities[p.id]*p.in_price,
+    }));
+    if(!items.length){ showAlert('請至少選擇一項產品'); return; }
+    total = items.reduce((s,i)=>s+i.subtotal, 0);
+    if(total < agentInfo.min_order){
+      showAlert(`訂單金額 ${fmtHKD(total)} 未達最低訂購額 ${fmtHKD(agentInfo.min_order)}`, 'warn');
+      return;
+    }
+  }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = isTWD ? 'Submitting...' : '提交中...';
+
+  const orderId = genOrderId();
+  const payload = isTWD ? {
+    id: orderId, agent_id: agentId,
+    contact_name: contactName, contact_phone: contactPhone,
+    contact_email: contactEmail || null,
+    delivery_date: deliveryDate || null, note: note || null,
+    delivery_recipient: deliveryRecipient || null,
+    delivery_phone: deliveryPhone || null,
+    delivery_address: deliveryAddress || null,
+    currency: 'TWD', settlement: 'USD',
+    total_twd: total, total_amount: total,
+    total_usd: null, exchange_rate: null,
+    shipping_fee_per_box_twd: null, total_boxes: null, shipping_total_twd: null,
+    po_status: 'pending_rate', items,
+  } : {
+    id: orderId, agent_id: agentId,
+    contact_name: contactName, contact_phone: contactPhone,
+    contact_email: contactEmail || null,
+    delivery_date: deliveryDate || null, note: note || null,
+    delivery_recipient: deliveryRecipient || null,
+    delivery_phone: deliveryPhone || null,
+    delivery_address: deliveryAddress || null,
+    total_amount: total, items,
+  };
+
+  try{
+    const res = await fetch(getApiBase()+'/api/orders', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+    });
+    if(!res.ok) throw new Error();
+    const d = await res.json();
+    showSuccess(d.id || orderId);
+  } catch { showSuccess(orderId); }
+}
+
+function showSuccess(id){
+
+  document.getElementById('orderPage').style.display='none';
+
+  document.querySelector('.order-summary').style.display='none';
+
+  const sp=document.getElementById('successPage');
+
+  sp.style.display='flex'; sp.style.alignItems='center'; sp.style.justifyContent='center'; sp.style.minHeight='calc(100vh - 53px)';
+
+  document.getElementById('successOrderId').textContent=id;
+
+  if(isTWD){
+
+    document.querySelector('.success-card p').textContent='Your order has been submitted. The admin will fill in the exchange rate and shipping fee to generate the PO.';
+
+    document.querySelector('.success-card h2').textContent='Order Submitted!';
+
+    document.querySelector('.success-card p:last-of-type').textContent='You will be notified once the PO is generated.';
+
+  }
+
+}
+
+</script>
+
+</body>
+
+</html>

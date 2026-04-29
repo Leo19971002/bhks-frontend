@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BHK's 叫貨管理後台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#333}
+  /* ── Login ── */
+  .login-overlay{position:fixed;inset:0;background:#f0f2f5;display:flex;align-items:center;justify-content:center;z-index:9999}
+  .login-card{background:#fff;border-radius:16px;padding:40px 36px;width:360px;box-shadow:0 4px 24px rgba(0,0,0,.1)}
+  .login-card h1{font-size:20px;font-weight:800;color:#1a1a2e;margin-bottom:4px}
+  .login-card p{font-size:13px;color:#888;margin-bottom:24px}
+  .login-field{margin-bottom:16px}
+  .login-field label{display:block;font-size:12px;font-weight:700;color:#555;margin-bottom:6px}
+  .login-field input{width:100%;border:1.5px solid #e0e0e0;border-radius:8px;padding:10px 12px;font-size:14px}
+  .login-field input:focus{outline:none;border-color:#1a1a2e}
+  .login-btn{width:100%;background:#1a1a2e;color:#fff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:700;cursor:pointer;margin-top:4px}
+  .login-btn:hover{background:#16213e}
+  .login-err{color:#d32f2f;font-size:12px;margin-top:10px;display:none}
+  /* ── Layout ── */
+  .layout{display:flex;min-height:100vh}
+  .sidebar{width:220px;background:#1a1a2e;color:#fff;display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100}
+  .sidebar .logo{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.1)}
+  .sidebar .logo h1{font-size:15px;font-weight:700;line-height:1.4}
+  .sidebar .logo p{font-size:11px;color:#888;margin-top:3px}
+  .nav{flex:1;padding:14px 0;overflow-y:auto}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:12px 20px;cursor:pointer;font-size:14px;color:#bbb;border-left:3px solid transparent;transition:all .15s}
+  .nav-item:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nav-item.active{background:rgba(255,255,255,.1);color:#fff;border-left-color:#e74c3c}
+  .nav-item .icon{font-size:17px;width:22px;text-align:center;flex-shrink:0}
+  .sidebar-footer{padding:14px 20px;font-size:11px;color:#555;border-top:1px solid rgba(255,255,255,.08)}
+  .logout-btn{padding:6px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#bbb;border-radius:6px;cursor:pointer;font-size:11px;margin-top:8px;width:100%}
+  .logout-btn:hover{background:rgba(255,255,255,.15);color:#fff}
+  .content{margin-left:220px;flex:1;padding:24px;min-width:0}
+  .page{display:none}
+  .page.active{display:block}
+  .page-title{font-size:21px;font-weight:700;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  /* ── Metrics ── */
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .metric-card{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
+  .metric-card .label{font-size:12px;color:#999;margin-bottom:6px}
+  .metric-card .value{font-size:24px;font-weight:700;color:#1a1a2e}
+  .metric-card .sub{font-size:12px;color:#bbb;margin-top:4px}
+  .metric-card.r .value{color:#d32f2f}
+  .metric-card.g .value{color:#2e7d32}
+  /* ── Cards & Tables ── */
+  .card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.07);margin-bottom:18px}
+  .card-title{font-size:14px;font-weight:700;margin-bottom:14px;color:#1a1a2e}
+  .two-col{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{padding:9px 12px;background:#f5f5f5;text-align:left;font-size:11px;font-weight:700;color:#777;border-bottom:2px solid #e8e8e8;white-space:nowrap;text-transform:uppercase}
+  td{padding:10px 12px;border-bottom:1px solid #f2f2f2;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#fafafa}
+  tr.inactive-row td{color:#bbb;background:#fafafa}
+  /* ── Badges ── */
+  .badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;display:inline-block}
+  .badge.pending{background:#fff3cd;color:#856404}
+  .badge.confirmed{background:#cce5ff;color:#004085}
+  .badge.shipped{background:#d4edda;color:#155724}
+  .badge.pending_rate{background:#e3f2fd;color:#0d47a1}
+  .badge.po_sent{background:#e8f5e9;color:#1b5e20}
+  .badge.inactive{background:#f5f5f5;color:#999}
+  .badge.cancelled{background:#fdecea;color:#b71c1c;text-decoration:line-through}
+  /* ── Filters & Forms ── */
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .filters select,.filters input{border:1.5px solid #e0e0e0;border-radius:8px;padding:7px 11px;font-size:13px;background:#fff}
+  .btn{padding:7px 14px;border-radius:7px;border:none;cursor:pointer;font-size:12px;font-weight:700;transition:all .15s}
+  .btn-primary{background:#1a1a2e;color:#fff}
+  .btn-primary:hover{background:#16213e}
+  .btn-outline{background:#fff;color:#1a1a2e;border:1.5px solid #1a1a2e}
+  .btn-outline:hover{background:#f5f5f5}
+  .btn-danger{background:#fff;color:#d32f2f;border:1.5px solid #d32f2f}
+  .btn-danger:hover{background:#fdecea}
+  .btn-sm{padding:5px 10px;font-size:11px}
+  .status-select{border:1px solid #e0e0e0;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;background:#fff}
+  .detail-toggle{cursor:pointer;color:#1976d2;font-size:11px;text-decoration:underline;white-space:nowrap;margin-left:6px}
+  .detail-inner{background:#f8f9fa;border-radius:8px;padding:12px 14px}
+  .detail-inner table{font-size:12px}
+  .detail-inner th{background:#efefef;font-size:10px}
+  /* ── Charts & Ranks ── */
+  .rank-list{list-style:none}
+  .rank-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f2}
+  .rank-item:last-child{border-bottom:none}
+  .rank-num{width:22px;height:22px;border-radius:50%;background:#e0e0e0;color:#666;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .rank-num.gold{background:#ffc107;color:#fff}
+  .rank-num.silver{background:#9e9e9e;color:#fff}
+  .rank-num.bronze{background:#cd7f32;color:#fff}
+  .rank-info{flex:1;min-width:0}
+  .rank-info .name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank-bar-wrap{background:#f0f0f0;border-radius:4px;height:5px;margin-top:4px}
+  .rank-bar{background:#1a1a2e;height:100%;border-radius:4px}
+  .rank-qty{font-size:13px;font-weight:700;color:#d32f2f;flex-shrink:0}
+  .chart-container{position:relative;height:250px}
+  /* ── Price / Email Inputs ── */
+  .price-input{width:90px;border:1.5px solid #e0e0e0;border-radius:6px;padding:5px 8px;font-size:13px;text-align:center}
+  .price-input:focus{outline:none;border-color:#1a1a2e}
+  .agent-tab-btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .agent-tab-btn{padding:7px 16px;border-radius:20px;border:1.5px solid #e0e0e0;background:#fff;cursor:pointer;font-size:13px;font-weight:600;color:#666;transition:all .15s}
+  .agent-tab-btn.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+  /* ── PO Form ── */
+  .po-form{background:#f8f9fa;border:1px solid #e0e0e0;border-radius:8px;padding:16px;margin-top:12px}
+  .po-form h4{font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:12px}
+  .po-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;font-size:13px}
+  .po-row label{color:#555;min-width:180px;font-weight:600}
+  .po-input{border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 10px;font-size:13px;width:100px}
+  .po-input:focus{outline:none;border-color:#1a1a2e}
+  .po-totals{background:#fff;border:1px solid #e0e0e0;border-radius:6px;padding:12px;margin:12px 0;font-size:13px;width:100%}
+  .po-totals tr td:first-child{color:#888;padding:3px 12px 3px 0}
+  .po-totals tr td:last-child{font-weight:700;text-align:right}
+  .po-totals tr.grand td{color:#d32f2f;font-size:15px}
+  .po-actions{display:flex;gap:8px;margin-top:12px}
+  .bot-link{font-size:11px;color:#1976d2;text-decoration:underline;cursor:pointer}
+  /* ── Modal ── */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:8000;display:none}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:14px;padding:28px;width:480px;max-width:90vw;max-height:90vh;overflow-y:auto}
+  .modal h3{font-size:17px;font-weight:700;margin-bottom:18px}
+  .form-row{margin-bottom:14px}
+  .form-row label{display:block;font-size:12px;font-weight:700;color:#555;margin-bottom:5px}
+  .form-row input,.form-row select,.form-row textarea{width:100%;border:1.5px solid #e0e0e0;border-radius:7px;padding:9px 11px;font-size:13px}
+  .form-row input:focus,.form-row select:focus,.form-row textarea:focus{outline:none;border-color:#1a1a2e}
+  .form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+  .form-err{color:#d32f2f;font-size:12px;margin-top:6px;display:none}
+  /* ── Settings ── */
+  .setting-row{display:flex;align-items:flex-start;gap:16px;padding:18px 0;border-bottom:1px solid #f2f2f2}
+  .setting-row:last-child{border-bottom:none}
+  .setting-info{flex:1}
+  .setting-info .s-label{font-size:14px;font-weight:700;margin-bottom:4px}
+  .setting-info .s-desc{font-size:12px;color:#888}
+  .setting-info .s-updated{font-size:11px;color:#bbb;margin-top:4px}
+  .setting-ctrl{display:flex;flex-direction:column;gap:6px;min-width:300px}
+  .setting-ctrl input{border:1.5px solid #e0e0e0;border-radius:7px;padding:9px 11px;font-size:13px}
+  .setting-ctrl input:focus{outline:none;border-color:#1a1a2e}
+  /* ── Toast ── */
+  .toast{position:fixed;bottom:24px;right:24px;background:#1a1a2e;color:#fff;padding:11px 18px;border-radius:8px;font-size:13px;z-index:9999;transform:translateY(12px);opacity:0;transition:all .2s}
+  .toast.show{transform:translateY(0);opacity:1}
+  .empty-state{text-align:center;padding:36px;color:#bbb;font-size:13px}
+  .tmpl-check-label{display:flex;align-items:center;gap:8px;font-size:13px;color:#333;padding:5px 0;cursor:pointer}
+  .tmpl-check-label input[type=checkbox]{accent-color:#1a1a2e;width:15px;height:15px;cursor:pointer}
+  @media(max-width:960px){
+    .sidebar{width:60px}
+    .sidebar .logo h1,.sidebar .logo p,.nav-item span,.sidebar-footer{display:none}
+    .nav-item{justify-content:center;padding:14px}
+    .content{margin-left:60px}
+    .metrics{grid-template-columns:repeat(2,1fr)}
+    .two-col{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Login Screen ── -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <h1>BHK's 管理後台</h1>
+    <p>請輸入管理員帳號密碼登入</p>
+    <div class="login-field">
+      <label>帳號</label>
+      <input type="text" id="adminUser" placeholder="admin" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="login-field">
+      <label>密碼</label>
+      <input type="password" id="adminPass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">登入</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ── Main Layout ── -->
+<div class="layout" id="mainLayout" style="display:none">
+  <aside class="sidebar">
+    <div class="logo"><h1>BHK's 管理後台</h1><p>香港代理商叫貨系統</p></div>
+    <nav class="nav">
+      <div class="nav-item active" onclick="showPage('dashboard',this)"><span class="icon">📊</span><span>儀表板</span></div>
+      <div class="nav-item" onclick="showPage('orders',this)"><span class="icon">📦</span><span>叫貨記錄</span></div>
+      <div class="nav-item" onclick="showPage('trends',this)"><span class="icon">📈</span><span>銷售趨勢</span></div>
+      <div class="nav-item" onclick="showPage('agents',this)"><span class="icon">👥</span><span>代理商管理</span></div>
+      <div class="nav-item" onclick="showPage('products',this)"><span class="icon">🛍️</span><span>產品管理</span></div>
+      <div class="nav-item" onclick="showPage('settings',this)"><span class="icon">⚙️</span><span>系統設定</span></div>
+      <div class="nav-item" id="navAdmins" style="display:none" onclick="showPage('admins',this)"><span class="icon">🔐</span><span>管理員管理</span></div>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="sidebarUser" style="margin-bottom:6px;color:#888;font-size:11px"></div>
+      <button class="logout-btn" onclick="doLogout()">登出</button>
+    </div>
+  </aside>
+
+  <main class="content">
+
+    <!-- 儀表板 -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">儀表板</div>
+      <div class="metrics">
+        <div class="metric-card r"><div class="label">本月營業額</div><div class="value" id="m-revenue">HK$—</div><div class="sub" id="m-rev-cmp">—</div></div>
+        <div class="metric-card"><div class="label">本月訂單數</div><div class="value" id="m-orders">—</div><div class="sub" id="m-ord-cmp">—</div></div>
+        <div class="metric-card"><div class="label">平均訂單金額</div><div class="value" id="m-avg">HK$—</div><div class="sub">本月</div></div>
+        <div class="metric-card g"><div class="label">最高貢獻代理商</div><div class="value" id="m-top">—</div><div class="sub" id="m-top-sub">本月</div></div>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">月度營業額（按代理商）</div><div class="chart-container"><canvas id="revenueChart"></canvas></div></div>
+        <div class="card"><div class="card-title">最新 5 筆訂單</div><div id="recentList"><div class="empty-state">載入中...</div></div></div>
+      </div>
+    </div>
+
+    <!-- 叫貨記錄 -->
+    <div class="page" id="page-orders">
+      <div class="page-title">叫貨記錄 <button class="btn btn-outline" onclick="exportCSV()">匯出 CSV</button></div>
+      <div class="filters">
+        <select id="fAgent" onchange="loadOrders()">
+          <option value="">全部代理商</option>
+        </select>
+        <input type="month" id="fMonth" onchange="loadOrders()">
+        <select id="fStatus" onchange="loadOrders()">
+          <option value="">全部狀態</option>
+          <option value="pending">待確認</option>
+          <option value="confirmed">已確認</option>
+          <option value="shipped">已出貨</option>
+          <option value="cancelled">已取消</option>
+        </select>
+        <button class="btn btn-outline" onclick="fetchOrders()">重新整理</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>訂單編號</th><th>日期</th><th>代理商</th><th>聯絡人</th><th>電話</th><th>金額</th><th>狀態</th><th>PO</th><th>操作</th></tr></thead>
+            <tbody id="ordersBody"><tr><td colspan="9" class="empty-state">載入中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 銷售趨勢 -->
+    <div class="page" id="page-trends">
+      <div class="page-title">產品銷售趨勢</div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            月銷量趨勢
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="trendAgent" onchange="refreshTrendProducts()" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:5px 8px;font-size:12px"></select>
+              <select id="trendPid" onchange="renderTrendChart()" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:5px 8px;font-size:12px;max-width:200px"></select>
+            </div>
+          </div>
+          <div class="chart-container"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="card"><div class="card-title">熱銷產品排行</div><ul class="rank-list" id="rankList"><li class="empty-state">載入中...</li></ul></div>
+      </div>
+      <div class="card">
+        <div class="card-title">各代理商訂單金額佔比</div>
+        <div id="pieGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px"></div>
+      </div>
+    </div>
+
+    <!-- 代理商管理 -->
+    <div class="page" id="page-agents">
+      <div class="page-title">
+        代理商管理
+        <button class="btn btn-primary" onclick="openAddAgent()">+ 新增代理商</button>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>名稱</th><th>區域</th><th>幣別</th><th>最低訂單</th><th>Email</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="agentsBody"><tr><td colspan="8" class="empty-state">載入中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 產品管理 -->
+    <div class="page" id="page-products">
+      <div class="page-title">
+        產品管理
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline" onclick="downloadTemplate()">⬇ 下載 Excel 範本</button>
+          <button class="btn btn-outline" onclick="document.getElementById('excelFileInput').click()">📂 匯入 Excel</button>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelImport(this)">
+          <button class="btn btn-primary" onclick="openAddProduct()">+ 新增產品</button>
+        </div>
+      </div>
+      <div class="filters">
+        <select id="prodAgent" onchange="loadProducts()">
+          <option value="">選擇代理商...</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+          <input type="checkbox" id="showInactive" onchange="loadProducts()"> 顯示停售產品
+        </label>
+        <input type="search" id="prodSearch" placeholder="搜尋品號/品名..." oninput="filterProducts()" style="border:1.5px solid #e0e0e0;border-radius:8px;padding:7px 11px;font-size:13px;background:#fff">
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table id="prodTable">
+            <thead><tr><th>品號</th><th>品名</th><th>Barcode/GTIN</th><th>售價</th><th>進價(HKD)</th><th>TWD未稅</th><th>TWD含稅</th><th>每箱</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="productsBody"><tr><td colspan="10" class="empty-state">請先選擇代理商</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 系統設定 -->
+    <div class="page" id="page-settings">
+      <div class="page-title">系統設定</div>
+      <div class="card">
+        <div class="card-title">通知設定</div>
+        <div id="settingsList"><div class="empty-state">載入中...</div></div>
+      </div>
+    </div>
+
+    <!-- 管理員管理 -->
+    <div class="page" id="page-admins">
+      <div class="page-title">
+        管理員管理
+        <button class="btn btn-primary" onclick="openAddAdmin()">+ 新增管理員</button>
+      </div>
+      <div class="card" style="margin-bottom:14px;background:#fffde7;border:1px solid #ffe082">
+        <div style="font-size:12px;color:#795548;line-height:1.6">
+          <b>角色說明：</b>
+          🔴 <b>超級管理員</b>：全部功能 ＋ 管理員帳號管理 ／
+          🟠 <b>管理員</b>：除管理員管理外的所有功能 ／
+          🟡 <b>訂單專員</b>：儀表板、叫貨記錄、趨勢、改狀態、填匯率 ／
+          🔵 <b>出貨人員</b>：叫貨記錄（只能標記已出貨 ＋ 填出貨單號）／
+          ⚪ <b>只讀</b>：儀表板、叫貨記錄、趨勢（只可查看）<br>
+          <b>代理商範圍</b>：填入代理商 ID（如 <code>A,B</code>）則只能看指定代理商的訂單；留空 = 所有代理商
+        </div>
+      </div>
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>帳號</th><th>顯示名稱</th><th>角色</th><th>代理商範圍</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead>
+            <tbody id="adminsBody"><tr><td colspan="7" class="empty-state">載入中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- 代理商 Modal -->
+<div class="modal-bg" id="agentModal">
+  <div class="modal" style="width:560px;max-width:95vw">
+    <h3 id="agentModalTitle">新增代理商</h3>
+    <div class="form-row"><label>代理商 ID（單一大寫字母，如 E）</label><input type="text" id="aId" maxlength="1" style="text-transform:uppercase" placeholder="E"></div>
+    <div class="form-row"><label>名稱</label><input type="text" id="aName" placeholder="代理商名稱"></div>
+    <div class="form-row"><label>地區</label><input type="text" id="aRegion" placeholder="如：新界區"></div>
+    <div class="form-row"><label>登入 Email</label><input type="email" id="aEmail" placeholder="agent@example.com"></div>
+    <div class="form-row"><label>最低訂單金額</label><input type="number" id="aMinOrder" min="0" value="0"></div>
+    <div class="form-row">
+      <label>幣別</label>
+      <select id="aCurrency">
+        <option value="HKD">HKD（港幣）</option>
+        <option value="USD">USD（美元）</option>
+        <option value="TWD">TWD（台幣）</option>
+        <option value="MYR">MYR（馬來西亞令吉）</option>
+        <option value="SGD">SGD（新加坡元）</option>
+      </select>
+    </div>
+    <div class="form-row"><label>結算幣別（如 USD，選填）</label><input type="text" id="aSettlement" placeholder="USD（選填）"></div>
+    <div class="form-row"><label>備註（選填）</label><textarea id="aNotes" rows="2" placeholder="管理員備註"></textarea></div>
+    <div class="form-row">
+      <label>訂單通知信箱（選填，覆蓋全域設定）</label>
+      <input type="text" id="aNotifyEmails" placeholder="例：alice@company.com,bob@company.com（逗號分隔）">
+      <div style="font-size:11px;color:#aaa;margin-top:4px">留空則使用系統設定的全域通知信箱</div>
+    </div>
+    <!-- 新增產品報價區（只在新增代理商時顯示） -->
+    <div id="agentProductsSection" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px;border-top:2px solid #f0f0f0;margin-top:4px">
+        <span style="font-size:13px;font-weight:700;color:#555">初始產品報價（選填）</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="addAgentProductRow()">+ 新增產品列</button>
+      </div>
+      <div style="font-size:11px;color:#aaa;margin-bottom:8px">新增代理商後，可在此直接建立初始產品報價</div>
+      <div id="agentProductRows" style="max-height:280px;overflow-y:auto"></div>
+    </div>
+    <div class="form-err" id="agentModalErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('agentModal')">取消</button>
+      <button class="btn btn-primary" id="agentModalSave" onclick="saveAgent()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 產品 Modal -->
+<div class="modal-bg" id="productModal">
+  <div class="modal">
+    <h3>新增產品</h3>
+    <div class="form-row"><label>品號 *</label><input type="text" id="pId" placeholder="Q0014-60"></div>
+    <div class="form-row">
+      <label>代理商 *</label>
+      <select id="pAgentId"></select>
+    </div>
+    <div class="form-row"><label>品名 *</label><input type="text" id="pName" placeholder="產品名稱"></div>
+    <div class="form-row"><label>Barcode</label><input type="text" id="pBarcode" placeholder="選填"></div>
+    <div class="form-row"><label>GTIN</label><input type="text" id="pGtin" placeholder="選填"></div>
+    <div class="form-row"><label>售價（HKD）</label><input type="number" id="pSalePrice" min="0" step="0.01" placeholder="選填"></div>
+    <div class="form-row"><label>進價（HKD）</label><input type="number" id="pInPrice" min="0" step="0.01" placeholder="HKD 代理商用"></div>
+    <div class="form-row"><label>TWD 未稅</label><input type="number" id="pNtd" min="0" step="0.01" placeholder="代理商 D 用"></div>
+    <div class="form-row"><label>TWD 含稅</label><input type="number" id="pTax" min="0" step="0.01" placeholder="代理商 D 用"></div>
+    <div class="form-row"><label>每箱數量</label><input type="number" id="pPerBox" min="1" placeholder="選填"></div>
+    <div class="form-err" id="productModalErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('productModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveProduct()">新增產品</button>
+    </div>
+  </div>
+</div>
+
+<!-- 管理員 Modal -->
+<div class="modal-bg" id="adminModal">
+  <div class="modal" style="width:480px;max-width:95vw">
+    <h3 id="adminModalTitle">新增管理員</h3>
+    <div class="form-row"><label>帳號名稱 *</label><input type="text" id="adUsername" placeholder="login_name" autocomplete="off"></div>
+    <div class="form-row"><label>顯示名稱</label><input type="text" id="adDisplayName" placeholder="如：出貨小明"></div>
+    <div class="form-row">
+      <label>密碼 <span id="adPwdHint" style="color:#aaa;font-weight:400">（留空則不更改）</span></label>
+      <input type="password" id="adPassword" autocomplete="new-password" placeholder="輸入新密碼">
+    </div>
+    <div class="form-row">
+      <label>角色 *</label>
+      <select id="adRole" onchange="onAdminRoleChange()">
+        <option value="super_admin">🔴 超級管理員</option>
+        <option value="admin" selected>🟠 管理員</option>
+        <option value="order_staff">🟡 訂單專員</option>
+        <option value="shipping">🔵 出貨人員</option>
+        <option value="readonly">⚪ 只讀</option>
+      </select>
+    </div>
+    <div class="form-row" id="adScopeRow">
+      <label>代理商範圍（選填，留空 = 所有）</label>
+      <input type="text" id="adAgentScope" placeholder="例：A,B 或留空代表所有代理商">
+      <div id="adScopePreview" style="margin-top:6px;font-size:12px;color:#888"></div>
+    </div>
+    <div class="form-err" id="adminModalErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('adminModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveAdmin()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 取消訂單 Modal -->
+<div class="modal-bg" id="cancelOrderModal">
+  <div class="modal" style="width:420px;max-width:95vw">
+    <h3>🚫 取消訂單</h3>
+    <div id="cancelOrderInfo" style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px"></div>
+    <div class="form-row">
+      <label>取消原因（選填，將通知代理商）</label>
+      <textarea id="cancelReason" rows="3" placeholder="例：代理商要求取消、庫存不足..." style="width:100%;border:1.5px solid #e0e0e0;border-radius:7px;padding:9px 11px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+    </div>
+    <div style="font-size:12px;color:#888;margin-bottom:4px">⚠️ 取消後訂單仍保留於系統記錄中，但無法再修改狀態</div>
+    <div class="form-err" id="cancelOrderErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('cancelOrderModal')">取消操作</button>
+      <button class="btn btn-danger" style="background:#b71c1c;color:#fff" onclick="confirmCancelOrder()">確認取消此訂單</button>
+    </div>
+  </div>
+</div>
+
+<!-- 刪除訂單 Modal -->
+<div class="modal-bg" id="deleteOrderModal">
+  <div class="modal" style="width:400px;max-width:95vw">
+    <h3>🗑️ 永久刪除訂單</h3>
+    <div id="deleteOrderInfo" style="background:#fdecea;border:1px solid #ef9a9a;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px"></div>
+    <p style="font-size:13px;color:#b71c1c;font-weight:700;margin-bottom:8px">⚠️ 此操作不可復原！訂單及所有品項將從資料庫永久刪除。</p>
+    <p style="font-size:12px;color:#888;margin-bottom:16px">請輸入訂單編號確認刪除：</p>
+    <div class="form-row">
+      <input type="text" id="deleteOrderConfirmInput" placeholder="輸入訂單編號" style="font-family:monospace">
+    </div>
+    <div class="form-err" id="deleteOrderErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('deleteOrderModal')">取消</button>
+      <button class="btn btn-danger" style="background:#b71c1c;color:#fff" onclick="executeDeleteOrder()">永久刪除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 訂單編輯 Modal -->
+<div class="modal-bg" id="editOrderModal">
+  <div class="modal" style="width:700px;max-width:96vw">
+    <h3>✏️ 修改訂單 <span id="editOrderId" style="font-family:monospace;font-size:14px;color:#888"></span></h3>
+
+    <!-- 分頁標籤 -->
+    <div style="display:flex;gap:0;border-bottom:2px solid #e0e0e0;margin-bottom:18px">
+      <button class="edit-tab active" id="editTab1" onclick="switchEditTab(1)" style="padding:8px 20px;border:none;background:none;font-size:13px;font-weight:700;cursor:pointer;border-bottom:2px solid #1a1a2e;margin-bottom:-2px;color:#1a1a2e">聯絡 &amp; 送貨資料</button>
+      <button class="edit-tab" id="editTab2" onclick="switchEditTab(2)" style="padding:8px 20px;border:none;background:none;font-size:13px;font-weight:700;cursor:pointer;color:#aaa">品項明細</button>
+    </div>
+
+    <!-- Tab 1: 聯絡 & 送貨 -->
+    <div id="editTabContent1">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-row" style="margin:0"><label>聯絡人 *</label><input type="text" id="eoContactName" placeholder="姓名"></div>
+        <div class="form-row" style="margin:0"><label>電話 *</label><input type="tel" id="eoContactPhone" placeholder="電話號碼"></div>
+        <div class="form-row" style="margin:0"><label>電郵</label><input type="email" id="eoContactEmail"></div>
+        <div class="form-row" style="margin:0"><label>需到貨日期</label><input type="date" id="eoDeliveryDate"></div>
+        <div class="form-row" style="margin:0;grid-column:1/-1"><label>備註</label><textarea id="eoNote" rows="2" style="width:100%;border:1.5px solid #e0e0e0;border-radius:7px;padding:9px 11px;font-size:13px;font-family:inherit;resize:vertical"></textarea></div>
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f0f0f0">
+        <div style="font-size:12px;font-weight:700;color:#555;margin-bottom:10px">送貨資料</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="form-row" style="margin:0"><label>收件人</label><input type="text" id="eoDeliveryRecipient" placeholder="收件人姓名"></div>
+          <div class="form-row" style="margin:0"><label>收件人電話</label><input type="tel" id="eoDeliveryPhone" placeholder="收件人電話"></div>
+          <div class="form-row" style="margin:0;grid-column:1/-1"><label>送貨地址</label><input type="text" id="eoDeliveryAddress" placeholder="完整地址"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: 品項 -->
+    <div id="editTabContent2" style="display:none">
+      <div style="overflow-x:auto;max-height:360px;overflow-y:auto;border:1px solid #e0e0e0;border-radius:8px">
+        <table id="editItemsTable" style="font-size:13px">
+          <thead><tr id="editItemsHead"></tr></thead>
+          <tbody id="editItemsBody"></tbody>
+          <tfoot><tr id="editItemsTotalRow" style="background:#f8f9fa;font-weight:700"></tr></tfoot>
+        </table>
+      </div>
+      <div style="font-size:11px;color:#aaa;margin-top:8px">數量改為 0 將從訂單中移除該品項</div>
+    </div>
+
+    <div class="form-err" id="editOrderErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('editOrderModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveOrderEdit()">儲存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 出貨單號 Modal -->
+<div class="modal-bg" id="shippingModal">
+  <div class="modal" style="width:420px;max-width:95vw">
+    <h3>📦 填寫出貨資料</h3>
+    <div id="shippingOrderInfo" style="background:#f0f4ff;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:18px;color:#333"></div>
+    <div class="form-row">
+      <label>出貨單號 <span style="color:#d32f2f">*</span></label>
+      <input type="text" id="trackingNumberInput" placeholder="例：SF1234567890" style="font-family:monospace;font-size:15px;letter-spacing:1px"
+        onkeydown="if(event.key==='Enter')confirmShipped()">
+      <div style="font-size:11px;color:#aaa;margin-top:5px">輸入後將連同出貨通知 Email 一起發送給代理商</div>
+    </div>
+    <div class="form-err" id="shippingModalErr"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="cancelShipping()">取消</button>
+      <button class="btn btn-primary" onclick="confirmShipped()">確認出貨並發送通知</button>
+    </div>
+  </div>
+</div>
+
+<!-- Excel 範本欄位選擇 Modal -->
+<div class="modal-bg" id="templateModal">
+  <div class="modal" style="width:500px;max-width:95vw">
+    <h3>⬇ 下載 Excel 範本</h3>
+
+    <div id="tmplAgentInfo" style="background:#f0f4ff;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px;color:#333"></div>
+
+    <div style="font-size:12px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">必填欄位（固定包含）</div>
+    <div style="display:flex;gap:16px;margin-bottom:16px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#aaa">
+        <input type="checkbox" checked disabled style="accent-color:#1a1a2e"> 品號 *
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#aaa">
+        <input type="checkbox" checked disabled style="accent-color:#1a1a2e"> 品名 *
+      </label>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">選擇要包含的欄位</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px">
+      <!-- 識別碼 -->
+      <div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#999;margin-top:6px;padding-bottom:4px;border-bottom:1px solid #f0f0f0">識別碼</div>
+      <label class="tmpl-check-label"><input type="checkbox" id="tc_barcode"> Barcode / 條碼</label>
+      <label class="tmpl-check-label"><input type="checkbox" id="tc_gtin"> GTIN / UPC</label>
+
+      <!-- 定價（根據幣別動態標示） -->
+      <div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#999;margin-top:10px;padding-bottom:4px;border-bottom:1px solid #f0f0f0">定價欄位</div>
+      <label class="tmpl-check-label"><input type="checkbox" id="tc_sale_price"> 建議售價（<span id="tc_sale_lbl">HKD</span>）</label>
+      <label class="tmpl-check-label"><input type="checkbox" id="tc_in_price"> 代理商進價（<span id="tc_in_lbl">HKD</span>）</label>
+      <label class="tmpl-check-label" id="tc_ntd_wrap"><input type="checkbox" id="tc_unit_price_ntd"> TWD 未稅單價</label>
+      <label class="tmpl-check-label" id="tc_tax_wrap"><input type="checkbox" id="tc_unit_price_tax"> TWD 含稅單價</label>
+
+      <!-- 物流 -->
+      <div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#999;margin-top:10px;padding-bottom:4px;border-bottom:1px solid #f0f0f0">物流</div>
+      <label class="tmpl-check-label"><input type="checkbox" id="tc_per_box"> 每箱數量</label>
+    </div>
+
+    <div style="margin-top:14px;padding:10px 12px;background:#fffbea;border-radius:8px;font-size:12px;color:#856404">
+      💡 若未選擇代理商，將下載通用範本（含所有欄位）
+    </div>
+
+    <div class="form-actions" style="margin-top:18px">
+      <button class="btn btn-outline" onclick="closeModal('templateModal')">取消</button>
+      <button class="btn btn-primary" onclick="executeDownloadTemplate()">⬇ 下載</button>
+    </div>
+  </div>
+</div>
+
+<!-- Excel 匯入預覽 Modal -->
+<div class="modal-bg" id="importModal">
+  <div class="modal" style="width:780px;max-width:96vw">
+    <h3>📊 Excel 批次匯入產品</h3>
+    <div id="importAgentInfo" style="background:#f0f4ff;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:14px;color:#333"></div>
+    <div id="importStats" style="display:flex;gap:16px;margin-bottom:12px;font-size:13px;flex-wrap:wrap"></div>
+    <div style="overflow-x:auto;max-height:380px;overflow-y:auto;border:1px solid #e0e0e0;border-radius:8px">
+      <table id="importPreviewTable" style="font-size:12px">
+        <thead id="importPreviewHead"></thead>
+        <tbody id="importPreviewBody"></tbody>
+      </table>
+    </div>
+    <div id="importErrors" style="margin-top:10px;font-size:12px;color:#d32f2f;max-height:80px;overflow-y:auto"></div>
+    <div class="form-actions" style="margin-top:16px">
+      <button class="btn btn-outline" onclick="closeModal('importModal');resetImportInput()">取消</button>
+      <button class="btn btn-primary" id="importConfirmBtn" onclick="confirmImport()">確認匯入</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'http://114.35.104.41:3000';
+
+const MONTHS = (()=>{
+  const arr=[]; const d=new Date();
+  for(let i=5;i>=0;i--){
+    const dt=new Date(d.getFullYear(),d.getMonth()-i,1);
+    arr.push(dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'));
+  }
+  return arr;
+})();
+
+const AG_COLORS = {A:'#e74c3c',B:'#3498db',C:'#2ecc71',D:'#f39c12',E:'#9b59b6'};
+const SL = {pending:'待確認',confirmed:'已確認',shipped:'已出貨',cancelled:'已取消'};
+
+let allOrders=[], agentsMap={}, agentsList=[], revenueChart=null, trendChart=null, pieCharts={};
+let curPriceAgent='', allProducts=[], agentProductsCache={};
+
+// ── 角色權限 ──────────────────────────────────────────────────────────
+const ROLE_LEVEL = { super_admin:4, admin:3, order_staff:2, shipping:1, readonly:0 };
+const ROLE_LABEL = {
+  super_admin:'🔴 超級管理員', admin:'🟠 管理員',
+  order_staff:'🟡 訂單專員',  shipping:'🔵 出貨人員', readonly:'⚪ 只讀'
+};
+let myRole='super_admin', myAgentScope=null;  // 登入後由 JWT 覆寫
+
+function hasRole(minRole){ return (ROLE_LEVEL[myRole]??-1) >= (ROLE_LEVEL[minRole]??0); }
+
+function applyRoleUI(){
+  // 側欄頁面顯示控制
+  const show = (sel, cond) => document.querySelectorAll(sel).forEach(el => el.style.display = cond ? '' : 'none');
+  // 儀表板：admin+（訂單專員不顯示）
+  document.querySelector('.nav-item[onclick*="dashboard"]').style.display = hasRole('admin') ? '' : 'none';
+  // 趨勢：order_staff+（出貨/只讀不顯示）
+  document.querySelector('.nav-item[onclick*="trends"]').style.display = hasRole('order_staff') ? '' : 'none';
+  // 代理商、產品：admin+
+  document.querySelector('.nav-item[onclick*="agents"]').style.display  = hasRole('admin') ? '' : 'none';
+  document.querySelector('.nav-item[onclick*="products"]').style.display = hasRole('admin') ? '' : 'none';
+  // 系統設定：admin+
+  document.querySelector('.nav-item[onclick*="settings"]').style.display = hasRole('admin') ? '' : 'none';
+  // 管理員管理：super_admin only
+  document.getElementById('navAdmins').style.display = myRole === 'super_admin' ? '' : 'none';
+
+  // 訂單專員、出貨人員、只讀 進入後預設落在叫貨記錄頁
+  if (!hasRole('admin')) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-orders').classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const ordNav = document.querySelector('.nav-item[onclick*="orders"]');
+    if(ordNav) ordNav.classList.add('active');
+  }
+
+  // 代理商範圍標示
+  if (myAgentScope) {
+    document.getElementById('sidebarUser').innerHTML +=
+      `<br><span style="font-size:10px;color:#e74c3c">範圍：${myAgentScope}</span>`;
+  }
+}
+
+// ── Auth ────────────────────────────────────────────────────────────
+function getToken(){ return sessionStorage.getItem('adminToken'); }
+function authHeaders(){ return { 'Authorization':'Bearer '+getToken(), 'Content-Type':'application/json' }; }
+
+async function doLogin(){
+  const u=document.getElementById('adminUser').value.trim();
+  const p=document.getElementById('adminPass').value;
+  const btn=document.getElementById('loginBtn');
+  const errEl=document.getElementById('loginErr');
+  if(!u||!p){ errEl.textContent='請填寫帳號和密碼'; errEl.style.display='block'; return; }
+  btn.disabled=true; btn.textContent='登入中...'; errEl.style.display='none';
+  try{
+    const res=await fetch(API+'/api/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+    const d=await res.json();
+    if(!res.ok){ errEl.textContent=d.error||'登入失敗'; errEl.style.display='block'; return; }
+    sessionStorage.setItem('adminToken', d.token);
+    sessionStorage.setItem('adminUser',  d.display_name || d.username);
+    sessionStorage.setItem('adminRole',  d.role || 'super_admin');
+    sessionStorage.setItem('adminScope', d.agent_scope || '');
+    enterDashboard();
+  }catch{
+    errEl.textContent='無法連線至伺服器'; errEl.style.display='block';
+  }finally{
+    btn.disabled=false; btn.textContent='登入';
+  }
+}
+
+function doLogout(){
+  ['adminToken','adminUser','adminRole','adminScope'].forEach(k=>sessionStorage.removeItem(k));
+  myRole='super_admin'; myAgentScope=null;
+  document.getElementById('loginOverlay').style.display='flex';
+  document.getElementById('mainLayout').style.display='none';
+}
+
+async function enterDashboard(){
+  // 讀取角色資訊
+  myRole       = sessionStorage.getItem('adminRole')  || 'super_admin';
+  myAgentScope = sessionStorage.getItem('adminScope') || null;
+  if (!myAgentScope) myAgentScope = null;
+
+  document.getElementById('loginOverlay').style.display='none';
+  document.getElementById('mainLayout').style.display='flex';
+  document.getElementById('sidebarUser').innerHTML =
+    `👤 ${sessionStorage.getItem('adminUser')}<br><span style="font-size:10px;color:#aaa">${ROLE_LABEL[myRole]||myRole}</span>`;
+
+  applyRoleUI();
+
+  await fetchAgents();
+  await fetchOrders();
+  if(hasRole('admin')) initDashboard();
+}
+
+// ── Agents ──────────────────────────────────────────────────────────
+async function fetchAgents(){
+  try{
+    const res=await fetch(API+'/api/agents',{headers:authHeaders()});
+    if(!res.ok)return;
+    agentsList=await res.json();
+    agentsMap={};
+    agentsList.forEach(a=>agentsMap[a.id]=a);
+    // Populate agent selects
+    const fAgent=document.getElementById('fAgent');
+    fAgent.innerHTML='<option value="">全部代理商</option>';
+    agentsList.forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.textContent=a.id+' '+a.name; fAgent.appendChild(o); });
+    // prodAgent select
+    const prodAgent=document.getElementById('prodAgent');
+    prodAgent.innerHTML='<option value="">選擇代理商...</option>';
+    agentsList.forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.textContent=a.id+' - '+a.name; prodAgent.appendChild(o); });
+    // trendAgent select
+    const trendAgent=document.getElementById('trendAgent');
+    trendAgent.innerHTML='';
+    agentsList.filter(a=>a.currency==='HKD').forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.textContent=a.name; trendAgent.appendChild(o); });
+    // pAgentId in product modal
+    const pAgentId=document.getElementById('pAgentId');
+    pAgentId.innerHTML='';
+    agentsList.forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.textContent=a.id+' - '+a.name; pAgentId.appendChild(o); });
+  }catch(e){ console.error('fetchAgents error',e); }
+}
+
+// ── Orders ──────────────────────────────────────────────────────────
+async function fetchOrders(){
+  try{
+    const res=await fetch(API+'/api/orders',{headers:authHeaders()});
+    if(!res.ok){ if(res.status===401){doLogout();return;} throw new Error(); }
+    allOrders=await res.json();
+  }catch{ allOrders=[]; }
+}
+
+// ── Dashboard ───────────────────────────────────────────────────────
+function initDashboard(){
+  const cur=curMonth(), prev=prevMonth();
+  const curO=allOrders.filter(o=>o.order_date.startsWith(cur));
+  const prevO=allOrders.filter(o=>o.order_date.startsWith(prev));
+  const curRev=curO.reduce((s,o)=>s+(o.total_amount||0),0);
+  const prevRev=prevO.reduce((s,o)=>s+(o.total_amount||0),0);
+  const diff=curRev-prevRev;
+  document.getElementById('m-revenue').textContent=fmtHKD(curRev);
+  document.getElementById('m-rev-cmp').textContent=(diff>=0?'▲ ':'▼ ')+fmtHKD(Math.abs(diff))+' 較上月';
+  document.getElementById('m-orders').textContent=curO.length;
+  document.getElementById('m-ord-cmp').textContent='上月 '+prevO.length+' 筆';
+  document.getElementById('m-avg').textContent=curO.length?fmtHKD(Math.round(curRev/curO.length)):'HK$0';
+  const agRev={};
+  curO.forEach(o=>{agRev[o.agent_id]=(agRev[o.agent_id]||0)+(o.total_amount||0);});
+  const top=Object.entries(agRev).sort((a,b)=>b[1]-a[1])[0];
+  if(top){
+    document.getElementById('m-top').textContent=agentsMap[top[0]]?.name||top[0];
+    document.getElementById('m-top-sub').textContent=fmtHKD(top[1]);
+  }
+  const datasets=agentsList.filter(a=>a.currency==='HKD').map(a=>({
+    label:a.name,
+    data:MONTHS.map(m=>allOrders.filter(o=>o.agent_id===a.id&&o.order_date.startsWith(m)).reduce((s,o)=>s+(o.total_amount||0),0)),
+    backgroundColor:AG_COLORS[a.id]||'#ccc',borderRadius:4,
+  }));
+  if(revenueChart)revenueChart.destroy();
+  revenueChart=new Chart(document.getElementById('revenueChart'),{type:'bar',data:{labels:MONTHS,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{stacked:false},y:{beginAtZero:true}}}});
+  const recent=[...allOrders].sort((a,b)=>b.created_at?.localeCompare(a.created_at||'')).slice(0,5);
+  document.getElementById('recentList').innerHTML=recent.length
+    ?`<table><thead><tr><th>訂單</th><th>代理商</th><th>金額</th><th>狀態</th></tr></thead><tbody>${recent.map(o=>`<tr><td style="font-family:monospace;font-size:11px">${o.id}</td><td>${agentsMap[o.agent_id]?.name||o.agent_id}</td><td style="font-weight:700">${fmtHKD(o.total_amount)}</td><td><span class="badge ${o.status}">${SL[o.status]}</span></td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty-state">尚無訂單</div>';
+}
+
+// ── Orders Page ──────────────────────────────────────────────────────
+function loadOrders(){
+  const ag=document.getElementById('fAgent').value,mo=document.getElementById('fMonth').value,st=document.getElementById('fStatus').value;
+  let list=allOrders;
+  if(ag)list=list.filter(o=>o.agent_id===ag);
+  if(mo)list=list.filter(o=>o.order_date.startsWith(mo));
+  if(st)list=list.filter(o=>o.status===st);
+  list=[...list].sort((a,b)=>b.order_date.localeCompare(a.order_date));
+  const tbody=document.getElementById('ordersBody');
+  if(!list.length){tbody.innerHTML='<tr><td colspan="9" class="empty-state">沒有符合的訂單</td></tr>';return;}
+  const isTWD  = o => o.currency   === 'TWD';   // 用於幣別顯示（金額格式）
+  const needsPO = o => o.settlement === 'USD';   // 用於是否需要填匯率
+  tbody.innerHTML=list.map(o=>`
+    <tr>
+      <td style="font-family:monospace;font-size:11px">${o.id}</td>
+      <td>${o.order_date}</td>
+      <td>${agentsMap[o.agent_id]?.name||o.agent_id}</td>
+      <td>${o.contact_name}</td>
+      <td>${o.contact_phone}</td>
+      <td style="font-weight:700">${isTWD(o)?'TWD '+(o.total_twd||o.total_amount||0).toLocaleString():fmtHKD(o.total_amount)}</td>
+      <td><span class="badge ${o.status}">${SL[o.status]}</span></td>
+      <td>${needsPO(o)?`<span class='badge ${o.po_status||'pending_rate'}'>${o.po_status==='po_sent'?'PO已發':'待匯率'}</span>`:''}</td>
+      <td style="white-space:nowrap">
+        ${!hasRole('shipping')?'':`<!-- readonly: no select -->`}
+        ${o.status==='cancelled'?`<span class="badge cancelled">已取消</span>`:hasRole('order_staff')?`
+        <select class="status-select" data-prev="${o.status}" onchange="onStatusChange('${o.id}',this)">
+          <option value="pending" ${o.status==='pending'?'selected':''}>待確認</option>
+          <option value="confirmed" ${o.status==='confirmed'?'selected':''}>已確認</option>
+          <option value="shipped" ${o.status==='shipped'?'selected':''}>已出貨</option>
+        </select>`:myRole==='shipping'&&o.status!=='shipped'?`
+        <button class="btn btn-primary btn-sm" onclick="onStatusChange('${o.id}',{value:'shipped',dataset:{prev:'${o.status}'}})">標記出貨</button>
+        `:`<span class="badge ${o.status}">${SL[o.status]}</span>`}
+        <span class="detail-toggle" onclick="toggleDetail('${o.id}')">明細</span>
+        ${hasRole('order_staff')?`<span class="detail-toggle" style="color:#e65100" onclick="openEditOrder('${o.id}')">編輯</span>`:''}
+        ${hasRole('order_staff')&&o.status!=='cancelled'?`<span class="detail-toggle" style="color:#b71c1c" onclick="openCancelOrder('${o.id}')">取消</span>`:''}
+        ${myRole==='super_admin'?`<span class="detail-toggle" style="color:#999" onclick="confirmDeleteOrder('${o.id}')">刪除</span>`:''}
+      </td>
+    </tr>
+    <tr id="dr-${o.id}" style="display:none"><td colspan="9"><div class="detail-inner">
+      ${o.contact_email?`<div style="font-size:11px;color:#888;margin-bottom:4px">Email：${o.contact_email}</div>`:''}
+      ${o.delivery_date?`<div style="font-size:11px;color:#888;margin-bottom:4px">需到貨日期：${o.delivery_date}</div>`:''}
+      ${o.note?`<div style="font-size:11px;color:#888;margin-bottom:6px">備註：${o.note}</div>`:''}
+      ${o.tracking_number?`<div style="background:#e8f5e9;border:1.5px solid #a5d6a7;border-radius:6px;padding:8px 12px;margin-bottom:6px;font-size:12px;display:flex;align-items:center;gap:8px"><span style="color:#2e7d32;font-weight:700">📦 出貨單號</span><span style="font-family:monospace;font-weight:700;font-size:14px;color:#1b5e20">${o.tracking_number}</span></div>`:''}
+      ${(o.delivery_recipient||o.delivery_address)?`<div style="background:#f0f4ff;border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:11px;color:#555"><b>送貨資料：</b>${o.delivery_recipient?'收件人 '+o.delivery_recipient+' ':''}${o.delivery_phone?'📞'+o.delivery_phone+' ':''}${o.delivery_address?'📍'+o.delivery_address:''}</div>`:''}
+      ${(()=>{
+        const hasUSD = isTWD(o) && o.settlement === 'USD';
+        const fmtUSD = n => n != null ? 'USD '+Number(n).toFixed(2) : '—';
+        if(hasUSD){
+          const rows = (o.items||[]).map(i=>`<tr>
+            <td style="font-family:monospace;font-size:11px">${i.product_id}</td>
+            <td style="max-width:180px;font-size:11px">${i.product_name}</td>
+            <td style="text-align:center">${i.qty}</td>
+            <td style="text-align:right">${i.unit_price_tax?'TWD '+i.unit_price_tax.toLocaleString():'—'}</td>
+            <td style="text-align:right;font-weight:700">${i.twd_subtotal?'TWD '+i.twd_subtotal.toLocaleString():'—'}</td>
+            <td style="text-align:right;color:#1565c0">${fmtUSD(i.unit_price_usd)}</td>
+            <td style="text-align:right;font-weight:700;color:#1565c0">${fmtUSD(i.usd_subtotal)}</td>
+          </tr>`).join('');
+          const twdTotal = o.total_twd||o.total_amount||0;
+          const usdFooter = o.total_usd!=null
+            ? `<tr style="background:#e3f2fd;font-weight:700;font-size:12px">
+                <td colspan="5" style="text-align:right;padding:7px 10px">訂單金額（TWD）</td>
+                <td colspan="2" style="text-align:right;padding:7px 10px;color:#d32f2f">TWD ${twdTotal.toLocaleString()}</td>
+              </tr>
+              <tr style="background:#e3f2fd;font-weight:700;font-size:12px">
+                <td colspan="5" style="text-align:right;padding:7px 10px">訂單金額（USD）<span style="font-weight:400;font-size:11px;color:#888;margin-left:4px">匯率 ${Number(o.exchange_rate||0).toFixed(2)}</span></td>
+                <td colspan="2" style="text-align:right;padding:7px 10px;color:#d32f2f">USD ${Number(o.total_usd).toFixed(2)}</td>
+              </tr>`
+            : `<tr style="background:#f8f9fa;font-weight:700;font-size:12px">
+                <td colspan="5" style="text-align:right;padding:7px 10px">訂單金額（TWD）</td>
+                <td colspan="2" style="text-align:right;padding:7px 10px;color:#d32f2f">TWD ${twdTotal.toLocaleString()}</td>
+              </tr>`;
+          return `<table><thead><tr>
+            <th>品號</th><th>品名</th><th style="text-align:center">數量</th>
+            <th style="text-align:right">含稅單價(TWD)</th><th style="text-align:right">小計(TWD)</th>
+            <th style="text-align:right">進價(USD)</th><th style="text-align:right">小計(USD)</th>
+          </tr></thead><tbody>${rows}${usdFooter}</tbody></table>`;
+        } else if(isTWD(o)){
+          const rows = (o.items||[]).map(i=>`<tr>
+            <td style="font-family:monospace;font-size:11px">${i.product_id}</td>
+            <td style="max-width:200px;font-size:11px">${i.product_name}</td>
+            <td style="text-align:center">${i.qty}</td>
+            <td style="text-align:right">${i.unit_price_tax?'TWD '+i.unit_price_tax.toLocaleString():'—'}</td>
+            <td style="text-align:right;font-weight:700">${i.twd_subtotal?'TWD '+i.twd_subtotal.toLocaleString():'—'}</td>
+          </tr>`).join('');
+          const total = o.total_twd||o.total_amount||0;
+          const foot = `<tr style="background:#f8f9fa;font-weight:700;font-size:12px">
+            <td colspan="4" style="text-align:right;padding:7px 10px">訂單金額</td>
+            <td style="text-align:right;padding:7px 10px;color:#d32f2f">TWD ${total.toLocaleString()}</td>
+          </tr>`;
+          return `<table><thead><tr>
+            <th>品號</th><th>品名</th><th style="text-align:center">數量</th>
+            <th style="text-align:right">含稅單價(TWD)</th><th style="text-align:right">小計(TWD)</th>
+          </tr></thead><tbody>${rows}${foot}</tbody></table>`;
+        } else {
+          const rows = (o.items||[]).map(i=>`<tr>
+            <td style="font-family:monospace;font-size:11px">${i.product_id}</td>
+            <td style="max-width:200px;font-size:11px">${i.product_name}</td>
+            <td style="text-align:center">${i.qty}</td>
+            <td style="text-align:right">${i.in_price?fmtHKD(i.in_price):'—'}</td>
+            <td style="text-align:right;font-weight:700">${i.subtotal?fmtHKD(i.subtotal):'—'}</td>
+          </tr>`).join('');
+          const total = o.total_amount||0;
+          const foot = `<tr style="background:#f8f9fa;font-weight:700;font-size:12px">
+            <td colspan="4" style="text-align:right;padding:7px 10px">訂單金額</td>
+            <td style="text-align:right;padding:7px 10px;color:#d32f2f">${fmtHKD(total)}</td>
+          </tr>`;
+          return `<table><thead><tr>
+            <th>品號</th><th>品名</th><th style="text-align:center">數量</th>
+            <th style="text-align:right">進價(HKD)</th><th style="text-align:right">小計</th>
+          </tr></thead><tbody>${rows}${foot}</tbody></table>`;
+        }
+      })()}
+      ${needsPO(o)?buildPoForm(o):''}
+    </div></td></tr>
+  `).join('');
+}
+
+function toggleDetail(id){const r=document.getElementById('dr-'+id);r.style.display=r.style.display==='none'?'':'none';}
+
+// 攔截狀態變更：若改為「已出貨」則先彈窗填出貨單號
+let _pendingShipOrderId = null;
+let _pendingShipSelectEl = null;
+let _pendingShipPrevValue = null;
+
+function onStatusChange(orderId, selectEl) {
+  if(selectEl.value === 'shipped') {
+    // 記住前一個值，以便取消時還原
+    _pendingShipOrderId  = orderId;
+    _pendingShipSelectEl = selectEl;
+    _pendingShipPrevValue = selectEl.dataset.prev || 'pending';
+    // 打開填寫出貨單號視窗
+    const o = allOrders.find(x=>x.id===orderId);
+    document.getElementById('shippingOrderInfo').innerHTML =
+      `訂單：<b>${orderId}</b> &nbsp;|&nbsp; 代理商：<b>${agentsMap[o?.agent_id]?.name||o?.agent_id||''}</b> &nbsp;|&nbsp; 聯絡人：${o?.contact_name||''}`;
+    document.getElementById('trackingNumberInput').value = o?.tracking_number||'';
+    document.getElementById('shippingModalErr').style.display='none';
+    document.getElementById('shippingModal').classList.add('show');
+    setTimeout(()=>document.getElementById('trackingNumberInput').focus(), 100);
+  } else {
+    // 非出貨狀態直接更新
+    selectEl.dataset.prev = selectEl.value;
+    updateStatus(orderId, selectEl.value);
+  }
+}
+
+function cancelShipping() {
+  // 還原 select 值
+  if(_pendingShipSelectEl) {
+    _pendingShipSelectEl.value = _pendingShipPrevValue;
+    _pendingShipSelectEl = null;
+  }
+  closeModal('shippingModal');
+}
+
+async function confirmShipped() {
+  const tracking = document.getElementById('trackingNumberInput').value.trim();
+  const errEl = document.getElementById('shippingModalErr');
+  if(!tracking) {
+    errEl.textContent='請填寫出貨單號';
+    errEl.style.display='block';
+    return;
+  }
+  errEl.style.display='none';
+  await updateStatus(_pendingShipOrderId, 'shipped', tracking);
+  if(_pendingShipSelectEl) _pendingShipSelectEl.dataset.prev = 'shipped';
+  _pendingShipSelectEl = null;
+  closeModal('shippingModal');
+}
+
+async function updateStatus(orderId, status, tracking_number) {
+  const o = allOrders.find(x=>x.id===orderId);
+  if(o) { o.status=status; if(tracking_number) o.tracking_number=tracking_number; }
+  const body = { status };
+  if(tracking_number !== undefined) body.tracking_number = tracking_number;
+  try{
+    const res=await fetch(`${API}/api/orders/${orderId}/status`,{method:'PUT',headers:authHeaders(),body:JSON.stringify(body)});
+    if(!res.ok)throw new Error();
+  }catch{ showToast('更新失敗，請重試'); return; }
+  showToast('狀態已更新：'+SL[status]+(tracking_number?` ／ 出貨單號：${tracking_number}`:''));
+  loadOrders();
+}
+
+function exportCSV(){
+  const ag=document.getElementById('fAgent').value,mo=document.getElementById('fMonth').value,st=document.getElementById('fStatus').value;
+  let list=allOrders;
+  if(ag)list=list.filter(o=>o.agent_id===ag);
+  if(mo)list=list.filter(o=>o.order_date.startsWith(mo));
+  if(st)list=list.filter(o=>o.status===st);
+  const rows=[['訂單編號','日期','代理商','聯絡人','電話','金額','幣別','狀態']];
+  list.forEach(o=>rows.push([o.id,o.order_date,agentsMap[o.agent_id]?.name||o.agent_id,o.contact_name,o.contact_phone,o.total_amount,o.currency,SL[o.status]]));
+  const csv=rows.map(r=>r.map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='orders.csv';a.click();
+}
+
+// ── PO Form ──────────────────────────────────────────────────────────
+function buildPoForm(o){
+  const productTwd=o.total_twd||o.total_amount||0;
+  if(o.po_status==='po_sent'){
+    return `<div class="po-form">
+      <h4>✅ PO 已發出</h4>
+      <div style="font-size:12px;color:#555">
+        匯率：1 USD = TWD ${o.exchange_rate||'—'} &nbsp;|&nbsp;
+        運費：TWD ${o.shipping_fee_per_box_twd||0} × ${o.total_boxes||0} 箱 = TWD ${((o.shipping_fee_per_box_twd||0)*(o.total_boxes||0)).toLocaleString()} &nbsp;|&nbsp;
+        <strong>USD 總計：USD ${o.total_usd||'—'}</strong>
+      </div>
+    </div>`;
+  }
+  return `<div class="po-form" id="poform-${o.id}">
+    <h4>產出 PO（${agentsMap[o.agent_id]?.name||o.agent_id} — 待填匯率）</h4>
+    <div class="po-row">
+      <label>台幣商品合計</label>
+      <span style="font-weight:700">TWD ${productTwd.toLocaleString()}</span>
+    </div>
+    <div class="po-row">
+      <label>① 美金即期買進匯率（TWD/USD）</label>
+      <input class="po-input" type="number" step="0.01" min="20" max="60" id="rate-${o.id}" placeholder="32.50" oninput="updatePoPreview('${o.id}',${productTwd})">
+      <a class="bot-link" href="https://www.bot.com.tw/Rate/Pages/FxOther.aspx" target="_blank">台灣銀行查詢 ↗</a>
+    </div>
+    <div class="po-row">
+      <label>② Shipping Fee per Box（TWD）</label>
+      <input class="po-input" type="number" min="0" id="ship-${o.id}" value="210" oninput="updatePoPreview('${o.id}',${productTwd})">
+      <span style="color:#888">TWD／箱 ×</span>
+      <input class="po-input" type="number" min="0" id="boxes-${o.id}" value="${o.total_boxes||0}" placeholder="箱數" oninput="updatePoPreview('${o.id}',${productTwd})">
+      <span style="color:#888">箱 = <span id="ship-sub-${o.id}">TWD 0</span></span>
+    </div>
+    <table class="po-totals">
+      <tr><td>台幣商品合計</td><td id="pt-${o.id}">TWD ${productTwd.toLocaleString()}</td></tr>
+      <tr><td>台幣運費合計</td><td id="st-${o.id}">TWD 0</td></tr>
+      <tr><td>台幣總計</td><td id="gt-${o.id}">TWD ${productTwd.toLocaleString()}</td></tr>
+      <tr class="grand"><td>換算美金總計</td><td id="gu-${o.id}">—</td></tr>
+    </table>
+    <div class="po-actions">
+      <button class="btn btn-primary btn-sm" onclick="generatePo('${o.id}',${productTwd})">確認匯率並儲存 PO</button>
+    </div>
+  </div>`;
+}
+
+function updatePoPreview(orderId,productTwd){
+  const rate=parseFloat(document.getElementById('rate-'+orderId)?.value)||0;
+  const shipPB=parseFloat(document.getElementById('ship-'+orderId)?.value)||210;
+  const boxes=parseInt(document.getElementById('boxes-'+orderId)?.value)||0;
+  const shipTwd=shipPB*boxes, grandTwd=productTwd+shipTwd, grandUsd=rate>0?(grandTwd/rate):0;
+  const el=id=>document.getElementById(id+'-'+orderId);
+  if(el('ship-sub'))el('ship-sub').textContent='TWD '+shipTwd.toLocaleString();
+  if(el('st'))el('st').textContent='TWD '+shipTwd.toLocaleString();
+  if(el('gt'))el('gt').textContent='TWD '+grandTwd.toLocaleString();
+  if(el('gu'))el('gu').textContent=rate>0?'USD '+grandUsd.toFixed(2):'—';
+}
+
+async function generatePo(orderId,productTwd){
+  const rate=parseFloat(document.getElementById('rate-'+orderId)?.value)||0;
+  const shipPB=parseFloat(document.getElementById('ship-'+orderId)?.value)||210;
+  const boxes=parseInt(document.getElementById('boxes-'+orderId)?.value)||0;
+  if(!rate||rate<20||rate>60){showToast('匯率需在 20~60 TWD/USD 之間');return;}
+  if(!confirm(`確認產出 PO？\n匯率：1 USD = TWD ${rate}\n運費：${boxes}箱 × TWD ${shipPB}\nUSD 總計：USD ${((productTwd+shipPB*boxes)/rate).toFixed(2)}`))return;
+  try{
+    const res=await fetch(`${API}/api/orders/${orderId}/po`,{method:'PUT',headers:authHeaders(),body:JSON.stringify({exchange_rate:rate,shipping_fee_per_box_twd:shipPB})});
+    if(!res.ok)throw new Error();
+    const d=await res.json();
+    const o=allOrders.find(x=>x.id===orderId);
+    if(o){Object.assign(o,{po_status:'po_sent',exchange_rate:rate,shipping_fee_per_box_twd:shipPB,total_boxes:boxes,total_usd:d.total_usd});}
+    showToast('PO 已儲存 ✓');
+    loadOrders();
+  }catch{ showToast('儲存失敗，請重試'); }
+}
+
+// ── Trends ───────────────────────────────────────────────────────────
+async function renderTrends(){
+  refreshTrendProducts();
+  const revMap={};
+  allOrders.forEach(o=>(o.items||[]).forEach(i=>{revMap[i.product_id]=(revMap[i.product_id]||0)+(i.subtotal||0);}));
+  const ranked=Object.entries(revMap).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const maxV=ranked[0]?.[1]||1;
+  document.getElementById('rankList').innerHTML=ranked.map(([id,rev],i)=>{
+    const nc=['gold','silver','bronze'][i]||'';
+    return `<li class="rank-item"><div class="rank-num ${nc}">${i+1}</div><div class="rank-info"><div class="name">${id}</div><div class="rank-bar-wrap"><div class="rank-bar" style="width:${(rev/maxV*100).toFixed(0)}%"></div></div></div><div class="rank-qty">${fmtHKD(rev)}</div></li>`;
+  }).join('');
+  // Pie charts
+  const PIE=['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6'];
+  const pieGrid=document.getElementById('pieGrid');
+  pieGrid.innerHTML='';
+  agentsList.forEach(a=>{
+    const canvasId='pie'+a.id;
+    const div=document.createElement('div');
+    div.innerHTML=`<div style="font-weight:700;font-size:12px;margin-bottom:8px;color:#555">${a.name}</div><canvas id="${canvasId}" height="160"></canvas>`;
+    pieGrid.appendChild(div);
+    const pm={};
+    allOrders.filter(o=>o.agent_id===a.id).forEach(o=>(o.items||[]).forEach(i=>{pm[i.product_id]=(pm[i.product_id]||0)+(i.subtotal||0);}));
+    const top5=Object.entries(pm).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    const other=Object.entries(pm).slice(5).reduce((s,[,v])=>s+v,0);
+    const labels=top5.map(([id])=>id.slice(0,12));
+    const vals=top5.map(([,v])=>v);
+    if(other>0){labels.push('其他');vals.push(other);}
+    if(pieCharts[a.id])pieCharts[a.id].destroy();
+    if(vals.length){
+      pieCharts[a.id]=new Chart(document.getElementById(canvasId),{type:'doughnut',data:{labels,datasets:[{data:vals,backgroundColor:PIE}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+    }
+  });
+}
+
+function refreshTrendProducts(){
+  const ag=document.getElementById('trendAgent').value;
+  const sel=document.getElementById('trendPid');
+  sel.innerHTML='<option value="">選擇產品</option>';
+  if(!ag)return;
+  const prods=agentProductsCache[ag]||[];
+  prods.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.id+' '+p.name.slice(0,24);sel.appendChild(o);});
+  if(prods.length===0){
+    // Load from API
+    fetch(API+'/api/products?agent_id='+ag,{headers:authHeaders()}).then(r=>r.json()).then(ps=>{
+      agentProductsCache[ag]=ps;
+      ps.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.id+' '+p.name.slice(0,24);sel.appendChild(o);});
+    }).catch(()=>{});
+  }
+  if(trendChart){trendChart.destroy();trendChart=null;}
+}
+
+function renderTrendChart(){
+  const pid=document.getElementById('trendPid').value,ag=document.getElementById('trendAgent').value;
+  if(trendChart)trendChart.destroy();
+  if(!pid)return;
+  const data=MONTHS.map(m=>{let q=0;allOrders.filter(o=>o.agent_id===ag&&o.order_date.startsWith(m)).forEach(o=>(o.items||[]).forEach(i=>{if(i.product_id===pid)q+=i.qty;}));return q;});
+  trendChart=new Chart(document.getElementById('trendChart'),{type:'line',data:{labels:MONTHS,datasets:[{label:agentsMap[ag]?.name||ag,data,borderColor:AG_COLORS[ag]||'#999',backgroundColor:(AG_COLORS[ag]||'#999')+'22',tension:.3,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}});
+}
+
+// ── Agents Page ───────────────────────────────────────────────────────
+async function renderAgents(){
+  await fetchAgents();
+  const tbody=document.getElementById('agentsBody');
+  if(!agentsList.length){tbody.innerHTML='<tr><td colspan="8" class="empty-state">無代理商資料</td></tr>';return;}
+  tbody.innerHTML=agentsList.map(a=>`
+    <tr class="${a.active?'':'inactive-row'}">
+      <td><b>${a.id}</b></td>
+      <td>${a.name}</td>
+      <td>${a.region}</td>
+      <td><span class="badge ${a.active?'confirmed':'inactive'}">${a.currency}${a.settlement?' / '+a.settlement:''}</span></td>
+      <td>${a.currency==='TWD'?'無限制':fmtHKD(a.min_order)}</td>
+      <td style="font-size:12px;color:#555">${a.email}</td>
+      <td><span class="badge ${a.active?'shipped':'inactive'}">${a.active?'啟用':'停用'}</span></td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-outline btn-sm" onclick="openEditAgent(${JSON.stringify(a).replace(/"/g,'&quot;')})">編輯</button>
+        <button class="btn btn-sm ${a.active?'btn-danger':'btn-outline'}" onclick="toggleAgent('${a.id}',${a.active?0:1})">${a.active?'停用':'啟用'}</button>
+      </td>
+    </tr>`).join('');
+}
+
+let editingAgentId=null;
+let agentProductRowCount=0;
+
+function openAddAgent(){
+  editingAgentId=null;
+  document.getElementById('agentModalTitle').textContent='新增代理商';
+  document.getElementById('aId').value=''; document.getElementById('aId').disabled=false;
+  document.getElementById('aName').value=''; document.getElementById('aRegion').value='';
+  document.getElementById('aEmail').value=''; document.getElementById('aMinOrder').value='0';
+  document.getElementById('aCurrency').value='HKD'; document.getElementById('aSettlement').value='';
+  document.getElementById('aNotes').value=''; document.getElementById('aNotifyEmails').value='';
+  document.getElementById('agentModalErr').style.display='none';
+  // 顯示產品新增區
+  document.getElementById('agentProductsSection').style.display='block';
+  document.getElementById('agentProductRows').innerHTML='';
+  agentProductRowCount=0;
+  addAgentProductRow(); // 預設一列
+  document.getElementById('agentModal').classList.add('show');
+}
+function openEditAgent(a){
+  editingAgentId=a.id;
+  document.getElementById('agentModalTitle').textContent='編輯代理商 '+a.id;
+  document.getElementById('aId').value=a.id; document.getElementById('aId').disabled=true;
+  document.getElementById('aName').value=a.name; document.getElementById('aRegion').value=a.region;
+  document.getElementById('aEmail').value=a.email; document.getElementById('aMinOrder').value=a.min_order||0;
+  document.getElementById('aCurrency').value=a.currency||'HKD'; document.getElementById('aSettlement').value=a.settlement||'';
+  document.getElementById('aNotes').value=a.notes||'';
+  document.getElementById('aNotifyEmails').value=a.notify_emails||'';
+  document.getElementById('agentModalErr').style.display='none';
+  // 編輯模式不顯示產品區（用產品管理頁新增）
+  document.getElementById('agentProductsSection').style.display='none';
+  document.getElementById('agentModal').classList.add('show');
+}
+
+function addAgentProductRow(){
+  const id='apr'+agentProductRowCount++;
+  const div=document.createElement('div');
+  div.id=id;
+  div.style.cssText='display:grid;grid-template-columns:100px 1fr 80px 80px 70px 28px;gap:4px;margin-bottom:6px;align-items:center';
+  div.innerHTML=`
+    <input placeholder="品號*" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 8px;font-size:12px;font-family:monospace">
+    <input placeholder="品名*" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 8px;font-size:12px">
+    <input type="number" min="0" placeholder="進價" title="進價 HKD / TWD含稅" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 8px;font-size:12px;text-align:center">
+    <input type="number" min="0" placeholder="售價" title="售價 HKD（選填）" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 8px;font-size:12px;text-align:center">
+    <input type="number" min="1" placeholder="每箱" title="每箱數量（選填）" style="border:1.5px solid #e0e0e0;border-radius:6px;padding:6px 8px;font-size:12px;text-align:center">
+    <button type="button" onclick="document.getElementById('${id}').remove()" style="background:none;border:none;color:#d32f2f;cursor:pointer;font-size:16px;padding:0;line-height:1">×</button>
+  `;
+  document.getElementById('agentProductRows').appendChild(div);
+}
+if(!document.querySelector('#aprColHeaders')){
+  // column header hint (injected once)
+}
+
+async function saveAgent(){
+  const errEl=document.getElementById('agentModalErr');
+  const body={
+    id:document.getElementById('aId').value.trim().toUpperCase(),
+    name:document.getElementById('aName').value.trim(),
+    region:document.getElementById('aRegion').value.trim(),
+    email:document.getElementById('aEmail').value.trim(),
+    min_order:parseInt(document.getElementById('aMinOrder').value)||0,
+    currency:document.getElementById('aCurrency').value,
+    settlement:document.getElementById('aSettlement').value.trim()||null,
+    notes:document.getElementById('aNotes').value.trim()||null,
+    notify_emails:document.getElementById('aNotifyEmails').value.trim()||null,
+  };
+  if(!body.name||!body.email||!body.region){errEl.textContent='名稱、電郵、地區為必填';errEl.style.display='block';return;}
+  try{
+    const url=editingAgentId?`${API}/api/agents/${editingAgentId}`:`${API}/api/agents`;
+    const method=editingAgentId?'PUT':'POST';
+    const res=await fetch(url,{method,headers:authHeaders(),body:JSON.stringify(body)});
+    const d=await res.json();
+    if(!res.ok){errEl.textContent=d.error||'操作失敗';errEl.style.display='block';return;}
+
+    // 若是新增代理商，儲存產品列
+    if(!editingAgentId){
+      const isTWD=body.currency==='TWD';
+      const rows=[...document.getElementById('agentProductRows').children];
+      const productErrors=[];
+      for(const row of rows){
+        const inputs=row.querySelectorAll('input');
+        const pid=inputs[0].value.trim();
+        const pname=inputs[1].value.trim();
+        if(!pid&&!pname)continue; // 空列跳過
+        if(!pid||!pname){productErrors.push(`品號/品名不完整：${pid||pname}`);continue;}
+        const inPrice=parseFloat(inputs[2].value)||null;
+        const salePrice=parseFloat(inputs[3].value)||null;
+        const perBox=parseInt(inputs[4].value)||null;
+        const pBody={id:pid,agent_id:body.id,name:pname,
+          in_price:isTWD?null:inPrice, unit_price_tax:isTWD?inPrice:null,
+          sale_price:salePrice, per_box:perBox};
+        const pr=await fetch(`${API}/api/products`,{method:'POST',headers:authHeaders(),body:JSON.stringify(pBody)});
+        if(!pr.ok){const pd=await pr.json();productErrors.push(pd.error||pid+' 新增失敗');}
+      }
+      closeModal('agentModal');
+      if(productErrors.length){
+        showToast('代理商已新增，但部分產品失敗：'+productErrors[0]);
+      }else{
+        showToast('代理商已新增 ✓');
+      }
+    }else{
+      closeModal('agentModal');
+      showToast('代理商已更新 ✓');
+    }
+    renderAgents();
+    await fetchAgents();
+  }catch{errEl.textContent='伺服器錯誤';errEl.style.display='block';}
+}
+async function toggleAgent(id,active){
+  try{
+    const res=await fetch(`${API}/api/agents/${id}`,{method:'PUT',headers:authHeaders(),body:JSON.stringify({active})});
+    if(!res.ok)throw new Error();
+    showToast(active?'代理商已啟用':'代理商已停用');
+    renderAgents();
+  }catch{ showToast('操作失敗'); }
+}
+
+// ── Products Page ─────────────────────────────────────────────────────
+let productsData=[];
+async function loadProducts(){
+  const agId=document.getElementById('prodAgent').value;
+  const showInactive=document.getElementById('showInactive').checked;
+  if(!agId){document.getElementById('productsBody').innerHTML='<tr><td colspan="10" class="empty-state">請先選擇代理商</td></tr>';return;}
+  try{
+    const url=`${API}/api/products?agent_id=${agId}${showInactive?'&include_inactive=true':''}`;
+    const res=await fetch(url,{headers:authHeaders()});
+    if(!res.ok)throw new Error();
+    productsData=await res.json();
+    agentProductsCache[agId]=productsData.filter(p=>p.active);
+    renderProductsTable(agId);
+  }catch{ showToast('載入產品失敗'); }
+}
+
+function renderProductsTable(agId){
+  const tbody=document.getElementById('productsBody');
+  if(!productsData.length){tbody.innerHTML='<tr><td colspan="10" class="empty-state">無產品資料</td></tr>';return;}
+  const a=agentsMap[agId];
+  const isTWD=a?.currency==='TWD';
+  tbody.innerHTML=productsData.map(p=>`
+    <tr id="prow_${p.id}" class="${p.active?'':'inactive-row'}">
+      <td style="font-family:monospace;font-size:11px">${p.id}</td>
+      <td style="font-size:12px;max-width:280px">${p.name}</td>
+      <td style="font-size:11px;color:#888">${p.barcode||p.gtin||'—'}</td>
+      <td>${p.sale_price?fmtHKD(p.sale_price):'—'}</td>
+      <td>${isTWD?'—':`<input class="price-input" type="number" min="0" value="${p.in_price||''}" id="ip_${p.id}" onblur="autoSavePrice('${agId}','${p.id}','in_price',this.value)">`}</td>
+      <td>${isTWD?`<input class="price-input" type="number" min="0" value="${p.unit_price_ntd||''}" id="ntd_${p.id}" onblur="autoSavePrice('${agId}','${p.id}','unit_price_ntd',this.value)">`:'—'}</td>
+      <td>${isTWD?`<input class="price-input" type="number" min="0" value="${p.unit_price_tax||''}" id="tax_${p.id}" onblur="autoSavePrice('${agId}','${p.id}','unit_price_tax',this.value)">`:'—'}</td>
+      <td style="text-align:center">${p.per_box||'—'}</td>
+      <td><span class="badge ${p.active?'shipped':'inactive'}">${p.active?'上架':'停售'}</span></td>
+      <td style="white-space:nowrap">
+        ${p.active?`<button class="btn btn-danger btn-sm" onclick="discontinueProduct('${agId}','${p.id}')">停售</button>`:''}
+      </td>
+    </tr>`).join('');
+}
+
+function filterProducts(){
+  const q=document.getElementById('prodSearch').value.toLowerCase();
+  productsData.forEach(p=>{
+    const row=document.getElementById('prow_'+p.id);
+    if(!row)return;
+    row.style.display=q&&!p.id.toLowerCase().includes(q)&&!p.name.toLowerCase().includes(q)?'none':'';
+  });
+}
+
+async function autoSavePrice(agId,productId,field,val){
+  const num=parseFloat(val);
+  if(!num||num<=0)return;
+  try{
+    const res=await fetch(`${API}/api/products/${agId}/${productId}`,{method:'PUT',headers:authHeaders(),body:JSON.stringify({[field]:num})});
+    if(!res.ok)throw new Error();
+    showToast(`${productId} ${field} 已更新 ✓`);
+  }catch{ showToast('儲存失敗'); }
+}
+
+async function discontinueProduct(agId,productId){
+  if(!confirm(`確認停售 ${productId}？此產品將從叫貨單移除，歷史訂單不受影響。`))return;
+  try{
+    const res=await fetch(`${API}/api/products/${agId}/${productId}`,{method:'DELETE',headers:authHeaders()});
+    if(!res.ok)throw new Error();
+    showToast(productId+' 已停售');
+    loadProducts();
+  }catch{ showToast('操作失敗'); }
+}
+
+function openAddProduct(){
+  const agId=document.getElementById('prodAgent').value;
+  if(agId)document.getElementById('pAgentId').value=agId;
+  ['pId','pName','pBarcode','pGtin','pSalePrice','pInPrice','pNtd','pTax','pPerBox'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('productModalErr').style.display='none';
+  document.getElementById('productModal').classList.add('show');
+}
+async function saveProduct(){
+  const errEl=document.getElementById('productModalErr');
+  const body={
+    id:document.getElementById('pId').value.trim(),
+    agent_id:document.getElementById('pAgentId').value,
+    name:document.getElementById('pName').value.trim(),
+    barcode:document.getElementById('pBarcode').value.trim()||null,
+    gtin:document.getElementById('pGtin').value.trim()||null,
+    sale_price:parseFloat(document.getElementById('pSalePrice').value)||null,
+    in_price:parseFloat(document.getElementById('pInPrice').value)||null,
+    unit_price_ntd:parseFloat(document.getElementById('pNtd').value)||null,
+    unit_price_tax:parseFloat(document.getElementById('pTax').value)||null,
+    per_box:parseInt(document.getElementById('pPerBox').value)||null,
+  };
+  if(!body.id||!body.agent_id||!body.name){errEl.textContent='品號、代理商、品名為必填';errEl.style.display='block';return;}
+  try{
+    const res=await fetch(`${API}/api/products`,{method:'POST',headers:authHeaders(),body:JSON.stringify(body)});
+    const d=await res.json();
+    if(!res.ok){errEl.textContent=d.error||'新增失敗';errEl.style.display='block';return;}
+    closeModal('productModal');
+    showToast('產品已新增 ✓');
+    if(document.getElementById('prodAgent').value===body.agent_id)loadProducts();
+  }catch{errEl.textContent='伺服器錯誤';errEl.style.display='block';}
+}
+
+// ── Excel Import ──────────────────────────────────────────────────────
+// 欄位別名對應表（支援中英文欄位名）
+const COL_MAP = {
+  '品號':['品號','sku','product id','product_id','id','品號*','item no','item#','料號'],
+  'name':['品名','name','product name','product_name','品名*','description','商品名稱','品名/name'],
+  'barcode':['barcode','條碼','ean','ean13','upc','barcode / 條碼'],
+  'gtin':['gtin','gtin/upc','gtin/ean'],
+  'sale_price':['售價','售價hkd','售價usd','售價twd','售價myr','售價sgd',
+                'sale price','sale_price','建議售價','retail price','mrp',
+                'suggested retail price'],
+  'in_price':['進價','進價hkd','進價usd','進價myr','進價sgd','進價twd',
+              'in price','in_price','代理價','批發價','cost','wholesale price',
+              'agent price','cost price'],
+  'unit_price_ntd':['twd未稅','未稅','unit price ntd','unit_price_ntd','ntd未稅','台幣未稅','未稅單價'],
+  'unit_price_tax':['twd含稅','含稅','unit price tax','unit_price_tax','ntd含稅','台幣含稅','含稅單價','含稅價'],
+  'per_box':['每箱','per box','per_box','箱裝數','每箱數量','qty per box','box qty','每箱數'],
+};
+
+let importParsedData = [];   // 解析後的產品列陣列
+let importAgentId = '';
+
+function resetImportInput(){
+  document.getElementById('excelFileInput').value='';
+  importParsedData=[];
+  importAgentId='';
+}
+
+// 幣別配置：不同幣別的預設欄位
+const CURRENCY_DEFAULTS = {
+  HKD: { barcode:true,  gtin:false, sale_price:true,  in_price:true,  ntd:false, tax:false, per_box:true  },
+  USD: { barcode:true,  gtin:false, sale_price:true,  in_price:true,  ntd:false, tax:false, per_box:true  },
+  TWD: { barcode:false, gtin:true,  sale_price:false, in_price:false, ntd:true,  tax:true,  per_box:true  },
+  MYR: { barcode:true,  gtin:false, sale_price:true,  in_price:true,  ntd:false, tax:false, per_box:true  },
+  SGD: { barcode:true,  gtin:false, sale_price:true,  in_price:true,  ntd:false, tax:false, per_box:true  },
+};
+
+function downloadTemplate(){
+  const agId = document.getElementById('prodAgent').value;
+  const agent = agId ? agentsMap[agId] : null;
+  const currency = agent?.currency || 'HKD';
+  const def = CURRENCY_DEFAULTS[currency] || CURRENCY_DEFAULTS.HKD;
+
+  // 填入 Modal 資訊
+  document.getElementById('tmplAgentInfo').innerHTML = agent
+    ? `代理商：<b>${agent.name}</b> &nbsp;|&nbsp; 幣別：<b>${currency}</b> &nbsp;|&nbsp; 地區：${agent.region}`
+    : '<span style="color:#888">未選擇代理商，將下載通用範本（含全部欄位）</span>';
+
+  // 更新幣別標示
+  document.getElementById('tc_sale_lbl').textContent = currency;
+  document.getElementById('tc_in_lbl').textContent = currency;
+
+  // TWD 欄位 — 只有 TWD 幣別才有意義（其他幣別仍可手動勾選，不隱藏）
+  const isTWD = currency === 'TWD';
+  document.getElementById('tc_ntd_wrap').style.opacity = isTWD ? '1' : '0.45';
+  document.getElementById('tc_tax_wrap').style.opacity = isTWD ? '1' : '0.45';
+
+  // 根據幣別設定預設勾選
+  const checkMap = agent ? def : { barcode:true, gtin:true, sale_price:true, in_price:true, ntd:true, tax:true, per_box:true };
+  document.getElementById('tc_barcode').checked         = checkMap.barcode;
+  document.getElementById('tc_gtin').checked            = checkMap.gtin;
+  document.getElementById('tc_sale_price').checked      = checkMap.sale_price;
+  document.getElementById('tc_in_price').checked        = checkMap.in_price;
+  document.getElementById('tc_unit_price_ntd').checked  = checkMap.ntd;
+  document.getElementById('tc_unit_price_tax').checked  = checkMap.tax;
+  document.getElementById('tc_per_box').checked         = checkMap.per_box;
+
+  document.getElementById('templateModal').classList.add('show');
+}
+
+function executeDownloadTemplate(){
+  const agId = document.getElementById('prodAgent').value;
+  const agent = agId ? agentsMap[agId] : null;
+  const currency = agent?.currency || 'HKD';
+
+  // 收集選取的欄位，依序建立表頭
+  const cols = [
+    { key:'id',   header:'品號*',   always:true },
+    { key:'name', header:'品名*',   always:true },
+    { key:'barcode',         header:'Barcode',              chk:'tc_barcode' },
+    { key:'gtin',            header:'GTIN',                 chk:'tc_gtin' },
+    { key:'sale_price',      header:`售價${currency}`,      chk:'tc_sale_price' },
+    { key:'in_price',        header:`進價${currency}`,      chk:'tc_in_price' },
+    { key:'unit_price_ntd',  header:'TWD未稅',              chk:'tc_unit_price_ntd' },
+    { key:'unit_price_tax',  header:'TWD含稅',              chk:'tc_unit_price_tax' },
+    { key:'per_box',         header:'每箱數量',             chk:'tc_per_box' },
+  ].filter(c => c.always || document.getElementById(c.chk)?.checked);
+
+  if(cols.length <= 2){
+    showToast('請至少選擇一個選填欄位');
+    return;
+  }
+
+  // 建立範本資料（headers + 示例列）
+  const headers = cols.map(c => c.header);
+
+  // 示例資料（依幣別給合理數字）
+  const sampleRow = cols.map(c => {
+    const samples = {
+      id: currency==='TWD' ? 'PROD-001' : 'Q0014-60',
+      name: 'BHK\'s 範例產品名稱',
+      barcode: '4713051525007',
+      gtin: '0712345678901',
+      sale_price: currency==='TWD'?null : (currency==='USD'?57 : currency==='MYR'?209 : currency==='SGD'?77 : 447),
+      in_price: currency==='TWD'?null : (currency==='USD'?23 : currency==='MYR'?84 : currency==='SGD'?31 : 179),
+      unit_price_ntd: currency==='TWD'?950:null,
+      unit_price_tax: currency==='TWD'?998:null,
+      per_box: 72,
+    };
+    return samples[c.key] ?? '';
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+
+  // 欄寬
+  ws['!cols'] = cols.map(c => ({ wch: c.key==='name' ? 42 : c.key==='id' ? 16 : 14 }));
+
+  // 標題列底色（淺藍）
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for(let C = range.s.c; C <= range.e.c; C++){
+    const cell = ws[XLSX.utils.encode_cell({r:0, c:C})];
+    if(cell) {
+      cell.s = { fill:{fgColor:{rgb:'1a1a2e'}}, font:{color:{rgb:'ffffff'},bold:true} };
+    }
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '產品報價');
+
+  const agName = agent ? agent.name : '通用';
+  XLSX.writeFile(wb, `BHKs_產品匯入範本_${agName}_${currency}.xlsx`);
+
+  closeModal('templateModal');
+  showToast(`範本已下載（${cols.length} 個欄位）✓`);
+}
+
+function handleExcelImport(input){
+  const agId = document.getElementById('prodAgent').value;
+  if(!agId){ showToast('請先在上方選擇代理商'); resetImportInput(); return; }
+  const file = input.files[0];
+  if(!file) return;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      if(rows.length < 2){ showToast('Excel 內容為空或無資料列'); resetImportInput(); return; }
+
+      // 解析欄位標題（第一列）
+      const headerRow = rows[0].map(h => String(h||'').trim().toLowerCase());
+      const colIdx = {};
+      for(const [field, aliases] of Object.entries(COL_MAP)){
+        const idx = headerRow.findIndex(h => aliases.includes(h));
+        if(idx >= 0) colIdx[field] = idx;
+      }
+
+      // 必要欄位
+      if(colIdx['品號'] === undefined || colIdx['name'] === undefined){
+        showToast('找不到「品號」或「品名」欄位，請檢查 Excel 標題列');
+        resetImportInput(); return;
+      }
+
+      // 解析資料列
+      const products = [];
+      const errors = [];
+      for(let i=1; i<rows.length; i++){
+        const row = rows[i];
+        const id = String(row[colIdx['品號']]||'').trim();
+        const name = String(row[colIdx['name']]||'').trim();
+        if(!id && !name) continue; // 空列跳過
+        if(!id){ errors.push(`第 ${i+1} 列：缺少品號`); continue; }
+        if(!name){ errors.push(`第 ${i+1} 列：缺少品名（品號：${id}）`); continue; }
+
+        const num = (key) => {
+          if(colIdx[key] === undefined) return null;
+          const v = parseFloat(row[colIdx[key]]);
+          return isNaN(v) ? null : v;
+        };
+        const int = (key) => {
+          if(colIdx[key] === undefined) return null;
+          const v = parseInt(row[colIdx[key]]);
+          return isNaN(v) ? null : v;
+        };
+        const str = (key) => {
+          if(colIdx[key] === undefined) return null;
+          const v = String(row[colIdx[key]]||'').trim();
+          return v || null;
+        };
+
+        products.push({
+          id, name,
+          barcode: str('barcode'),
+          gtin: str('gtin'),
+          sale_price: num('sale_price'),
+          in_price: num('in_price'),
+          unit_price_ntd: num('unit_price_ntd'),
+          unit_price_tax: num('unit_price_tax'),
+          per_box: int('per_box'),
+          _row: i+1,
+        });
+      }
+
+      if(!products.length){ showToast('未解析到有效產品列'); resetImportInput(); return; }
+
+      importParsedData = products;
+      importAgentId = agId;
+      showImportPreview(agId, products, errors);
+    }catch(err){
+      console.error(err);
+      showToast('解析 Excel 失敗，請確認格式正確');
+      resetImportInput();
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showImportPreview(agId, products, errors){
+  const agent = agentsMap[agId];
+  const isTWD = agent?.currency === 'TWD';
+
+  document.getElementById('importAgentInfo').innerHTML =
+    `代理商：<b>${agent?.name || agId}</b> &nbsp;|&nbsp; 幣別：<b>${agent?.currency||'HKD'}</b> &nbsp;|&nbsp; 共解析 <b>${products.length}</b> 列`;
+
+  // 統計
+  const stats = document.getElementById('importStats');
+  const newCount = products.length; // 確切新增/更新在後端判斷
+  stats.innerHTML = `
+    <span style="background:#d4edda;color:#155724;padding:4px 12px;border-radius:20px;font-weight:700">${products.length} 列待匯入</span>
+    ${errors.length ? `<span style="background:#f8d7da;color:#721c24;padding:4px 12px;border-radius:20px;font-weight:700">${errors.length} 列有誤（略過）</span>` : ''}
+  `;
+
+  // 表頭（依幣別動態顯示）
+  const head = document.getElementById('importPreviewHead');
+  const body = document.getElementById('importPreviewBody');
+  const currency = agent?.currency || 'HKD';
+
+  // 偵測哪些欄位有資料，決定顯示哪些欄
+  const hasSale   = products.some(p=>p.sale_price!=null);
+  const hasIn     = products.some(p=>p.in_price!=null);
+  const hasNtd    = products.some(p=>p.unit_price_ntd!=null);
+  const hasTax    = products.some(p=>p.unit_price_tax!=null);
+  const hasBar    = products.some(p=>p.barcode);
+  const hasGtin   = products.some(p=>p.gtin);
+  const hasBox    = products.some(p=>p.per_box!=null);
+
+  const fmtPrice = (val, cur) => val!=null ? `${cur} ${Number(val).toLocaleString()}` : '—';
+
+  // 動態組表頭
+  let thHtml = '<tr><th>列</th><th>品號</th><th>品名</th>';
+  if(hasBar)  thHtml += '<th>Barcode</th>';
+  if(hasGtin) thHtml += '<th>GTIN</th>';
+  if(hasSale) thHtml += `<th>售價${currency}</th>`;
+  if(hasIn)   thHtml += `<th>進價${currency}</th>`;
+  if(hasNtd)  thHtml += '<th>TWD未稅</th>';
+  if(hasTax)  thHtml += '<th>TWD含稅</th>';
+  if(hasBox)  thHtml += '<th>每箱</th>';
+  thHtml += '</tr>';
+  head.innerHTML = thHtml;
+
+  body.innerHTML = products.map(p => {
+    let tr = `<tr>
+      <td style="color:#aaa">${p._row}</td>
+      <td style="font-family:monospace">${p.id}</td>
+      <td style="max-width:240px;white-space:normal">${p.name}</td>`;
+    if(hasBar)  tr += `<td style="font-size:11px;color:#888">${p.barcode||'—'}</td>`;
+    if(hasGtin) tr += `<td style="font-size:11px;color:#888">${p.gtin||'—'}</td>`;
+    if(hasSale) tr += `<td>${fmtPrice(p.sale_price, currency)}</td>`;
+    if(hasIn)   tr += `<td style="font-weight:700;color:#d32f2f">${fmtPrice(p.in_price, currency)}</td>`;
+    if(hasNtd)  tr += `<td>${p.unit_price_ntd!=null?p.unit_price_ntd.toLocaleString():'—'}</td>`;
+    if(hasTax)  tr += `<td style="font-weight:700">${p.unit_price_tax!=null?p.unit_price_tax.toLocaleString():'—'}</td>`;
+    if(hasBox)  tr += `<td style="text-align:center">${p.per_box||'—'}</td>`;
+    tr += '</tr>';
+    return tr;
+  }).join('');
+
+  // 錯誤列表
+  const errDiv = document.getElementById('importErrors');
+  errDiv.innerHTML = errors.length
+    ? '<b>以下列有問題（將略過）：</b><br>' + errors.join('<br>')
+    : '';
+
+  document.getElementById('importConfirmBtn').disabled = false;
+  document.getElementById('importModal').classList.add('show');
+}
+
+async function confirmImport(){
+  const btn = document.getElementById('importConfirmBtn');
+  btn.disabled = true; btn.textContent = '匯入中...';
+  try{
+    const res = await fetch(`${API}/api/products/batch`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ agent_id: importAgentId, products: importParsedData }),
+    });
+    const d = await res.json();
+    if(!res.ok){ showToast('匯入失敗：'+(d.error||'伺服器錯誤')); return; }
+
+    closeModal('importModal');
+    resetImportInput();
+    showToast(`✅ 匯入完成：新增 ${d.inserted} 筆，更新 ${d.updated} 筆${d.errors?.length?' / 失敗 '+d.errors.length+' 筆':''}`);
+
+    // 如果目前正在看同一代理商的產品頁，重新載入
+    if(document.getElementById('prodAgent').value === importAgentId) loadProducts();
+  }catch{
+    showToast('匯入失敗，請重試');
+  }finally{
+    btn.disabled = false; btn.textContent = '確認匯入';
+  }
+}
+
+// ── Settings Page ─────────────────────────────────────────────────────
+async function renderSettings(){
+  try{
+    const res=await fetch(API+'/api/settings',{headers:authHeaders()});
+    if(!res.ok)throw new Error();
+    const settings=await res.json();
+    document.getElementById('settingsList').innerHTML=settings.map(s=>`
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="s-label">${s.label}</div>
+          <div class="s-desc">${s.description||''}</div>
+          <div class="s-updated">最後更新：${s.updated_at?s.updated_at.slice(0,16).replace('T',' '):'—'}</div>
+        </div>
+        <div class="setting-ctrl">
+          <input type="text" id="sv_${s.key}" value="${s.value}" placeholder="${s.label}">
+          <button class="btn btn-primary btn-sm" onclick="saveSetting('${s.key}')">儲存設定</button>
+          <div class="form-err" id="serr_${s.key}"></div>
+        </div>
+      </div>`).join('');
+  }catch{ document.getElementById('settingsList').innerHTML='<div class="empty-state">載入失敗</div>'; }
+}
+async function saveSetting(key){
+  const val=document.getElementById('sv_'+key).value.trim();
+  const errEl=document.getElementById('serr_'+key);
+  errEl.style.display='none';
+  try{
+    const res=await fetch(`${API}/api/settings/${key}`,{method:'PUT',headers:authHeaders(),body:JSON.stringify({value:val})});
+    const d=await res.json();
+    if(!res.ok){errEl.textContent=d.error||'儲存失敗';errEl.style.display='block';return;}
+    showToast('設定已儲存 ✓');
+    renderSettings();
+  }catch{errEl.textContent='伺服器錯誤';errEl.style.display='block';}
+}
+
+// ── Order Edit ────────────────────────────────────────────────────────
+let editingOrder = null;
+
+function switchEditTab(n) {
+  [1,2].forEach(i => {
+    document.getElementById('editTabContent'+i).style.display = i===n ? '' : 'none';
+    const btn = document.getElementById('editTab'+i);
+    btn.style.color = i===n ? '#1a1a2e' : '#aaa';
+    btn.style.borderBottom = i===n ? '2px solid #1a1a2e' : 'none';
+  });
+}
+
+function openEditOrder(orderId) {
+  const o = allOrders.find(x => x.id === orderId);
+  if (!o) return;
+  editingOrder = o;
+
+  document.getElementById('editOrderId').textContent = orderId;
+  // 填入表頭資料
+  document.getElementById('eoContactName').value      = o.contact_name   || '';
+  document.getElementById('eoContactPhone').value     = o.contact_phone  || '';
+  document.getElementById('eoContactEmail').value     = o.contact_email  || '';
+  document.getElementById('eoDeliveryDate').value     = o.delivery_date  || '';
+  document.getElementById('eoNote').value             = o.note           || '';
+  document.getElementById('eoDeliveryRecipient').value= o.delivery_recipient || '';
+  document.getElementById('eoDeliveryPhone').value    = o.delivery_phone || '';
+  document.getElementById('eoDeliveryAddress').value  = o.delivery_address  || '';
+  document.getElementById('editOrderErr').style.display = 'none';
+
+  // 填入品項表格
+  const isTWD = o.currency === 'TWD';
+  const head = document.getElementById('editItemsHead');
+  const body = document.getElementById('editItemsBody');
+  const foot = document.getElementById('editItemsTotalRow');
+
+  if (isTWD) {
+    head.innerHTML = '<th>品號</th><th style="min-width:200px">品名</th><th style="text-align:center">單價(TWD)</th><th style="text-align:center;width:100px">數量</th><th style="text-align:right">小計(TWD)</th>';
+  } else {
+    head.innerHTML = '<th>品號</th><th style="min-width:200px">品名</th><th style="text-align:center">進價</th><th style="text-align:center;width:100px">數量</th><th style="text-align:right">小計</th>';
+  }
+
+  body.innerHTML = (o.items||[]).map(i => {
+    const unitPrice = isTWD ? (i.unit_price_tax||0) : (i.in_price||0);
+    const subtotal  = isTWD ? (i.twd_subtotal||0)   : (i.subtotal||0);
+    return `<tr id="erow_${i.product_id}">
+      <td style="font-family:monospace;font-size:11px">${i.product_id}</td>
+      <td style="font-size:12px">${i.product_name}</td>
+      <td style="text-align:center;color:#888">${isTWD?'TWD '+unitPrice.toLocaleString():fmtHKD(unitPrice)}</td>
+      <td style="text-align:center">
+        <input type="number" min="0" value="${i.qty}"
+          style="width:70px;text-align:center;border:1.5px solid #e0e0e0;border-radius:6px;padding:5px;font-size:13px"
+          data-pid="${i.product_id}" data-unit="${unitPrice}" data-istwd="${isTWD}"
+          oninput="updateEditRow(this)">
+      </td>
+      <td style="text-align:right;font-weight:700" id="eamt_${i.product_id}">${isTWD?'TWD '+subtotal.toLocaleString():fmtHKD(subtotal)}</td>
+    </tr>`;
+  }).join('');
+
+  updateEditTotal();
+  switchEditTab(1);
+  document.getElementById('editOrderModal').classList.add('show');
+}
+
+function updateEditRow(input) {
+  const pid   = input.dataset.pid;
+  const unit  = parseFloat(input.dataset.unit) || 0;
+  const isTWD = input.dataset.istwd === 'true';
+  const qty   = Math.max(0, parseInt(input.value)||0);
+  const sub   = qty * unit;
+  const amtEl = document.getElementById('eamt_'+pid);
+  if (amtEl) amtEl.textContent = qty === 0
+    ? '（移除）'
+    : (isTWD ? 'TWD '+sub.toLocaleString() : fmtHKD(sub));
+  if (qty === 0) { if(amtEl) amtEl.style.color='#d32f2f'; }
+  else { if(amtEl) amtEl.style.color=''; }
+  updateEditTotal();
+}
+
+function updateEditTotal() {
+  if (!editingOrder) return;
+  const isTWD = editingOrder.currency === 'TWD';
+  const inputs = document.querySelectorAll('#editItemsBody input[type=number]');
+  let total = 0;
+  inputs.forEach(inp => {
+    const q = Math.max(0, parseInt(inp.value)||0);
+    total += q * (parseFloat(inp.dataset.unit)||0);
+  });
+  const foot = document.getElementById('editItemsTotalRow');
+  foot.innerHTML = `<td colspan="4" style="text-align:right;padding:10px 12px">訂單金額合計</td>
+    <td style="text-align:right;padding:10px 12px;font-size:15px;color:#d32f2f">${isTWD?'TWD '+total.toLocaleString():fmtHKD(total)}</td>`;
+}
+
+async function saveOrderEdit() {
+  const errEl = document.getElementById('editOrderErr');
+  errEl.style.display = 'none';
+  const contactName  = document.getElementById('eoContactName').value.trim();
+  const contactPhone = document.getElementById('eoContactPhone').value.trim();
+  if (!contactName || !contactPhone) {
+    errEl.textContent = '聯絡人與電話為必填'; errEl.style.display = 'block'; return;
+  }
+
+  // 收集品項更新
+  const inputs = document.querySelectorAll('#editItemsBody input[type=number]');
+  const items  = [];
+  inputs.forEach(inp => {
+    items.push({ product_id: inp.dataset.pid, qty: Math.max(0, parseInt(inp.value)||0) });
+  });
+
+  const body = {
+    contact_name:        contactName,
+    contact_phone:       contactPhone,
+    contact_email:       document.getElementById('eoContactEmail').value.trim()||null,
+    delivery_date:       document.getElementById('eoDeliveryDate').value||null,
+    note:                document.getElementById('eoNote').value.trim()||null,
+    delivery_recipient:  document.getElementById('eoDeliveryRecipient').value.trim()||null,
+    delivery_phone:      document.getElementById('eoDeliveryPhone').value.trim()||null,
+    delivery_address:    document.getElementById('eoDeliveryAddress').value.trim()||null,
+    items,
+  };
+
+  try {
+    const res = await fetch(`${API}/api/orders/${editingOrder.id}`, {
+      method: 'PUT', headers: authHeaders(), body: JSON.stringify(body),
+    });
+    const d = await res.json();
+    if (!res.ok) { errEl.textContent = d.error||'儲存失敗'; errEl.style.display='block'; return; }
+    closeModal('editOrderModal');
+    showToast('訂單已更新 ✓');
+    // 刷新本地資料
+    await fetchOrders();
+    loadOrders();
+  } catch { errEl.textContent = '伺服器錯誤'; errEl.style.display='block'; }
+}
+
+// ── Admins Page ───────────────────────────────────────────────────────
+async function renderAdmins(){
+  try{
+    const res=await fetch(API+'/api/admins',{headers:authHeaders()});
+    if(!res.ok){ document.getElementById('adminsBody').innerHTML='<tr><td colspan="7" class="empty-state">無權限</td></tr>'; return; }
+    const list=await res.json();
+    document.getElementById('adminsBody').innerHTML=list.map(a=>`
+      <tr class="${a.active?'':'inactive-row'}">
+        <td><b style="font-family:monospace">${a.username}</b></td>
+        <td>${a.display_name||'—'}</td>
+        <td>${ROLE_LABEL[a.role]||a.role}</td>
+        <td style="font-family:monospace;font-size:12px">${a.agent_scope||'<span style="color:#bbb">全部代理商</span>'}</td>
+        <td><span class="badge ${a.active?'shipped':'inactive'}">${a.active?'啟用':'停用'}</span></td>
+        <td style="font-size:11px;color:#bbb">${(a.created_at||'').slice(0,10)}</td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-outline btn-sm" onclick='openEditAdmin(${JSON.stringify(a).replace(/'/g,"&apos;")})'>編輯</button>
+          ${a.active
+            ? `<button class="btn btn-danger btn-sm" onclick="toggleAdmin(${a.id},0)">停用</button>`
+            : `<button class="btn btn-outline btn-sm" onclick="toggleAdmin(${a.id},1)">啟用</button>`}
+        </td>
+      </tr>`).join('');
+  }catch{ document.getElementById('adminsBody').innerHTML='<tr><td colspan="7" class="empty-state">載入失敗</td></tr>'; }
+}
+
+let editingAdminId=null;
+function openAddAdmin(){
+  editingAdminId=null;
+  document.getElementById('adminModalTitle').textContent='新增管理員';
+  document.getElementById('adUsername').value='';  document.getElementById('adUsername').disabled=false;
+  document.getElementById('adDisplayName').value='';
+  document.getElementById('adPassword').value='';
+  document.getElementById('adPwdHint').style.display='none';
+  document.getElementById('adRole').value='admin';
+  document.getElementById('adAgentScope').value='';
+  document.getElementById('adminModalErr').style.display='none';
+  onAdminRoleChange();
+  document.getElementById('adminModal').classList.add('show');
+}
+function openEditAdmin(a){
+  editingAdminId=a.id;
+  document.getElementById('adminModalTitle').textContent='編輯管理員 '+a.username;
+  document.getElementById('adUsername').value=a.username; document.getElementById('adUsername').disabled=true;
+  document.getElementById('adDisplayName').value=a.display_name||'';
+  document.getElementById('adPassword').value='';
+  document.getElementById('adPwdHint').style.display='';
+  document.getElementById('adRole').value=a.role||'admin';
+  document.getElementById('adAgentScope').value=a.agent_scope||'';
+  document.getElementById('adminModalErr').style.display='none';
+  onAdminRoleChange();
+  document.getElementById('adminModal').classList.add('show');
+}
+function onAdminRoleChange(){
+  const role=document.getElementById('adRole').value;
+  // 出貨人員的代理商範圍仍有意義，所有角色都顯示
+  const preview=document.getElementById('adScopePreview');
+  const sc=document.getElementById('adAgentScope').value.trim();
+  preview.textContent=sc ? `此帳號只能看代理商 ${sc} 的訂單` : '';
+}
+async function saveAdmin(){
+  const errEl=document.getElementById('adminModalErr');
+  errEl.style.display='none';
+  const body={
+    username:     document.getElementById('adUsername').value.trim(),
+    display_name: document.getElementById('adDisplayName').value.trim()||null,
+    role:         document.getElementById('adRole').value,
+    agent_scope:  document.getElementById('adAgentScope').value.trim()||null,
+    password:     document.getElementById('adPassword').value||undefined,
+  };
+  if(!editingAdminId && !body.password){ errEl.textContent='新增時密碼為必填'; errEl.style.display='block'; return; }
+  if(!body.username){ errEl.textContent='帳號名稱為必填'; errEl.style.display='block'; return; }
+  try{
+    const url=editingAdminId?`${API}/api/admins/${editingAdminId}`:`${API}/api/admins`;
+    const method=editingAdminId?'PUT':'POST';
+    const res=await fetch(url,{method,headers:authHeaders(),body:JSON.stringify(body)});
+    const d=await res.json();
+    if(!res.ok){ errEl.textContent=d.error||'操作失敗'; errEl.style.display='block'; return; }
+    closeModal('adminModal');
+    showToast(editingAdminId?'管理員已更新 ✓':'管理員已新增 ✓');
+    renderAdmins();
+  }catch{ errEl.textContent='伺服器錯誤'; errEl.style.display='block'; }
+}
+async function toggleAdmin(id,active){
+  try{
+    const res=await fetch(`${API}/api/admins/${id}`,{method:'PUT',headers:authHeaders(),body:JSON.stringify({active})});
+    if(!res.ok)throw new Error();
+    showToast(active?'帳號已啟用':'帳號已停用');
+    renderAdmins();
+  }catch{ showToast('操作失敗'); }
+}
+
+// ── Cancel Order ─────────────────────────────────────────────────────
+let cancellingOrderId = null;
+
+function openCancelOrder(orderId) {
+  cancellingOrderId = orderId;
+  document.getElementById('cancelOrderInfo').textContent = `訂單編號：${orderId}`;
+  document.getElementById('cancelReason').value = '';
+  const errEl = document.getElementById('cancelOrderErr');
+  errEl.textContent = ''; errEl.style.display = 'none';
+  document.getElementById('cancelOrderModal').classList.add('show');
+}
+
+async function confirmCancelOrder() {
+  if (!cancellingOrderId) return;
+  const reason = document.getElementById('cancelReason').value.trim();
+  const errEl = document.getElementById('cancelOrderErr');
+  errEl.textContent = ''; errEl.style.display = 'none';
+  try {
+    const res = await fetch(`${API}/api/orders/${cancellingOrderId}/status`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ status: 'cancelled', cancel_reason: reason }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || '取消失敗'; errEl.style.display = 'block'; return; }
+    closeModal('cancelOrderModal');
+    showToast('訂單已取消');
+    cancellingOrderId = null;
+    loadOrders();
+  } catch { errEl.textContent = '網路錯誤，請重試'; errEl.style.display = 'block'; }
+}
+
+// ── Delete Order ──────────────────────────────────────────────────────
+let deletingOrderId = null;
+
+function confirmDeleteOrder(orderId) {
+  deletingOrderId = orderId;
+  document.getElementById('deleteOrderInfo').textContent = `訂單編號：${orderId}`;
+  document.getElementById('deleteOrderConfirmInput').value = '';
+  const errEl = document.getElementById('deleteOrderErr');
+  errEl.textContent = ''; errEl.style.display = 'none';
+  document.getElementById('deleteOrderModal').classList.add('show');
+}
+
+async function executeDeleteOrder() {
+  if (!deletingOrderId) return;
+  const input = document.getElementById('deleteOrderConfirmInput').value.trim();
+  const errEl = document.getElementById('deleteOrderErr');
+  errEl.textContent = ''; errEl.style.display = 'none';
+  if (!input) {
+    errEl.textContent = '請輸入訂單編號以確認刪除';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (input !== deletingOrderId) {
+    errEl.textContent = `訂單編號不符（應輸入：${deletingOrderId}）`;
+    errEl.style.display = 'block';
+    return;
+  }
+  try {
+    const btn = document.querySelector('#deleteOrderModal .btn-danger');
+    if (btn) { btn.disabled = true; btn.textContent = '刪除中...'; }
+    const res = await fetch(`${API}/api/orders/${deletingOrderId}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || '刪除失敗';
+      errEl.style.display = 'block';
+      if (btn) { btn.disabled = false; btn.textContent = '永久刪除'; }
+      return;
+    }
+    closeModal('deleteOrderModal');
+    showToast('訂單已永久刪除');
+    deletingOrderId = null;
+    loadOrders();
+  } catch {
+    errEl.textContent = '網路錯誤，請重試';
+    errEl.style.display = 'block';
+  }
+}
+
+// ── Page navigation ───────────────────────────────────────────────────
+function showPage(name,el){
+  document.querySelectorAll('.modal-bg').forEach(m=>m.classList.remove('show'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(el) el.classList.add('active');
+  if(name==='orders')loadOrders();
+  if(name==='trends')renderTrends();
+  if(name==='agents')renderAgents();
+  if(name==='products'){/* user selects agent */}
+  if(name==='settings')renderSettings();
+  if(name==='admins')renderAdmins();
+}
+
+// ── Modal helpers ─────────────────────────────────────────────────────
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('modal-bg'))e.target.classList.remove('show');
+});
+
+// ── Utilities ─────────────────────────────────────────────────────────
+function fmtHKD(n){return 'HK$'+Number(n||0).toLocaleString();}
+function curMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function prevMonth(){const d=new Date();d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+// ── Init ──────────────────────────────────────────────────────────────
+document.getElementById('fMonth').value=curMonth();
+// Check if already logged in
+if(getToken()){
+  enterDashboard();
+}
+// 讓 adAgentScope input 即時預覽
+document.getElementById('adAgentScope')?.addEventListener('input', onAdminRoleChange);
+</script>
+</body>
+</html>
